@@ -1,0 +1,29 @@
+client/src/engine/BOT_NOTES.md
+  s_bdb5d65f96d656::t_ab1c3da34dd33e 1443-1452,1454,1456-1460
+  s_bdb5d65f96d656::t_764a69593c3f53 1426-1442,1453,1455
+client/src/engine/valueDataGen.ts
+  s_bdb5d65f96d656::t_667a2b54968f65 101-102
+  s_bdb5d65f96d656::t_5322a8a0d29b12 34-35
+client/src/engine/valueModel.ts
+  s_bdb5d65f96d656::t_5322a8a0d29b12 25-26,46-47
+client/src/engine/henryReplayGen.ts
+  s_bdb5d65f96d656::t_b211eb9525319e 30,242-247,252-254,256-261,263
+client/src/engine/data/value_weights.json
+  s_bdb5d65f96d656::t_3711068c12780a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "1080310ad771f51b760f5784d08fab95fbff0243",
+  "prompts": {},
+  "sessions": {
+    "s_bdb5d65f96d656": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3bf263a-596f-412c-9c9e-68fefadb6d51",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
