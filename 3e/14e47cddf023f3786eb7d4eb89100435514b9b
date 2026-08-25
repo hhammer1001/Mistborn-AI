@@ -1,0 +1,33 @@
+client/src/engine/henryReplayGen.ts
+  s_bdb5d65f96d656::t_40a3e776013259 252-255,260
+client/src/engine/anvilBot.ts
+  s_bdb5d65f96d656::t_d5e3b3364bbc22 476,484-495
+  s_bdb5d65f96d656::t_56b04bd6a87dfd 819
+  s_28dcd27179e91f::t_85309f9c908acc 496-497
+client/src/engine/BOT_NOTES.md
+  s_bdb5d65f96d656::t_94afb5123949da 1461-1498
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "3e14e47cddf023f3786eb7d4eb89100435514b9b",
+  "prompts": {},
+  "sessions": {
+    "s_28dcd27179e91f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3f72c44-17ad-4dc6-860a-d37dda477cff",
+        "model": "claude-opus-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    },
+    "s_bdb5d65f96d656": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3bf263a-596f-412c-9c9e-68fefadb6d51",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
