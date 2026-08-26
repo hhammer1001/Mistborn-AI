@@ -1,0 +1,27 @@
+client/src/engine/thinningSearch.ts
+  s_bdb5d65f96d656::t_f4852c00e6a729 1-108
+client/src/engine/anvilBot.ts
+  s_bdb5d65f96d656::t_2196ab5eaec204 501-508
+client/src/engine/henryReplayGen.ts
+  s_bdb5d65f96d656::t_2196ab5eaec204 258
+client/src/engine/thinValidate.ts
+  s_bdb5d65f96d656::t_2196ab5eaec204 1-31
+client/src/engine/BOT_NOTES.md
+  s_bdb5d65f96d656::t_fc7146b4605c1e 1522-1550
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "30480090fae3140e9cbd8da6ccd7efcfb495f91e",
+  "prompts": {},
+  "sessions": {
+    "s_bdb5d65f96d656": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3bf263a-596f-412c-9c9e-68fefadb6d51",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
