@@ -21,6 +21,7 @@ import type { Game } from "./game";
 import type { Player } from "./player";
 import { Action, Funding } from "./card";
 import weightsJson from "./data/value_weights.json";
+import woaWeightsJson from "./data/value_weights_woa.json";
 
 import { CHARACTERS } from "./types";
 const CHARS = [...CHARACTERS]; // full roster incl. expansion characters
@@ -151,25 +152,36 @@ export function valueModelAvailable(): boolean {
 }
 
 export function winProbFromFeatures(f: number[]): number {
-  if (MLP) {
-    const { W1, b1, W2, b2 } = MLP;
-    let z = b2;
-    for (let h = 0; h < W1.length; h++) {
-      let a = b1[h];
-      const row = W1[h];
-      for (let i = 0; i < row.length; i++) a += row[i] * f[i];
-      if (a > 0) z += W2[h] * a; // ReLU
-    }
-    return 1 / (1 + Math.exp(-z));
-  }
+  if (MLP) return mlpProb(MLP, f);
   const w = W!;
   let z = 0;
   for (let i = 0; i < w.length; i++) z += w[i] * f[i];
   return 1 / (1 + Math.exp(-z));
 }
 
+// ── Well of Ascension model ──
+// Same featurizer, weights trained with WoA games mixed in (valueDataGen
+// WOA=1). Used only for WoA games; base games always use the base weights.
+let WOA_MLP: MlpWeights | null = (woaWeightsJson as ValueWeights).mlp ?? null;
+/** Toggle / swap the WoA weights (A/B harnesses). */
+export const WoaValueModel = { enabled: true };
+export function setWoaValueWeights(mlp: MlpWeights | null): void { WOA_MLP = mlp; }
+
+function mlpProb(m: MlpWeights, f: number[]): number {
+  let z = m.b2;
+  for (let h = 0; h < m.W1.length; h++) {
+    let a = m.b1[h];
+    const row = m.W1[h];
+    for (let i = 0; i < row.length; i++) a += row[i] * f[i];
+    if (a > 0) z += m.W2[h] * a; // ReLU
+  }
+  return 1 / (1 + Math.exp(-z));
+}
+
 /** P(mover wins) for the current state. Caller must check
  * valueModelAvailable() first. */
 export function winProb(player: Player, game: Game, postOppTurn: 0 | 1 = 0): number {
-  return winProbFromFeatures(featurize(player, game, postOppTurn));
+  const f = featurize(player, game, postOppTurn);
+  if (game.woa && WoaValueModel.enabled && WOA_MLP && WOA_MLP.W1[0]?.length === f.length) return mlpProb(WOA_MLP, f);
+  return winProbFromFeatures(f);
 }

@@ -1573,3 +1573,82 @@ Weights: restored to the pre-thinning file (its gates and expansion-probe
 references are the validated ones; the DAgger weights measured no gain).
 Kept: ANVIL_FUELGUARD datagen env, thinSensitivity.ts, THIN_RANGES env on
 thinValidate.ts, and the 8 DAgger shards locally for future rounds.
+
+## Well of Ascension Anvil (2026-12-08)
+
+Goal: an Anvil that plays the WoA expansion (37 market cards) well, active
+only when `game.woa`, base-game Anvil unchanged (verified: base benches
+bit-identical to HEAD, incl. per-character splits, both seats).
+
+**Starting point: Anvil ignored the expansion.** WoA cards are not in
+`ALL_CARD_DEFS`, so every rating table scores them ~0 — below the ~1.5 buy
+buffer. With the hooks on but no ratings, 0/60 WoA games changed outcome.
+
+**What shipped (all gated on game.woa):**
+1. **Learned WoA buy ratings** — `data/anvil_woa_policy.json`, per seat
+   class, added at `cardRating` (anvilBot.ts "Well of Ascension layer").
+   Second: Terrify, Hostage, Barrage, Research, Reinforced Shot, Koloss (+4),
+   Disciple, Pinpoint (+2). First: Koloss (+4), Barrage, Reinforced Shot,
+   Lead (+2). Everything else -3 (never bought).
+2. **WoA-aware shared evaluator** (`WoaEval`, squashBotEval.ts; affects every
+   bot, WoA cards only): two-metal cards credited by `nextMetal` (Snatch's
+   +Tin, Terrify's +Zinc, Reinforced Shot's +Pewter were invisible to
+   metalUnlockValue / burnSynergyValue / burn opportunity cost); Duralumin
+   flares valued as two unlocks; turn-state combos valued from `snap.woa`
+   (Lead x eliminated, Pewter Drag x healed, Reinforced Shot x coinshotSpent,
+   Without a Trace x oppLoss, Scheme x burning, Research from real burn
+   effects); Snatch's steal only when the opponent has boxings; Incite
+   Anarchy / Targeted Silence from the real allies / market / eliminated
+   pile; Koloss draw on Pewter flares.
+3. **Decision hooks** (anvilWoaHooks.ts): Covert Soothe search eliminates
+   Funding/weak cards (default declined); Electrum discards Funding and
+   orders best-first; Researcher/Tracker exchange on a clear upgrade; Disciple
+   converts a flare to the best-unlocking metal (default never used it);
+   Supply Cache waits for >=2 spent tokens, Aluminum for turn end; never
+   discard a fresh ally (rules change c6836819) — also keeps base Anvil's
+   discard choices identical to before that rule.
+
+**How the ratings were learned: randomized-policy experiments**
+(woaExplore.ts). Each game draws an independent rating per WoA card, so
+regressing win on the ratings gives causal per-card effects (fitters in
+data/woa_explore/). Rounds:
+- r1 (uniform 2±3, 42k games): broad buying is NEGATIVE — its candidate lost
+  the paired A/B (seat1 44.1->42.3, seat0 67.6->62.4). Duralumin worst.
+- After reading the cards (Henry's prompt: "they're more complex, the bot
+  must learn to use them") the evaluator fixes above went in.
+- r3 (binary on=4/off=-3, p=0.3, 84k games, new evaluator): clean per-card
+  effects; cand2 = z>=1.5 on, 0.8-1.5 at +2, rest off.
+- r4 (levels around cand2, 84k): picks looked like noise (96 comparisons per
+  seat; one contradicted r3) and the resulting cand3 LOST to cand2 head to
+  head (z -1.7 both seats). Kept cand2.
+
+Duralumin is not bugged (traced: the doubled flare works) — the bot rarely
+holds same-metal abilities beyond its free burn slots, so it is a dead hand
+slot that cost 3 money: about -5.5pp per "on" (z -10.8). Supply Cache and
+Aluminum are also clearly negative. Seeking Duralumin to top-deck it (Items
+seekable since 1d584175) is therefore not a free gain for this bot; the
+default (double-flare option) stands.
+
+**Validation (woaAB.ts, current engine incl. 1d584175, untouched seeds,
+all 9 characters):**
+| test | result |
+|---|---|
+| seat1 vs SquashV3, layer off vs on | 43.9% -> 49.3% (n=4900), flips 570 to-win / 306 to-loss, z=+8.9 |
+| seat0 vs Zoom, layer off vs on | 68.0% -> 69.8% (n=4900), flips 214/130, z=+4.5 |
+| WoA-Anvil vs current Anvil, both seat orders | 54.0% +-1.1 (n=8400) |
+| ablation: no ratings (eval+hooks only) | neutral (57/52) |
+| ablation: evaluator on vs off, ratings on | seat1 +0.9pp (115/78, z+2.7); seat0 neutral |
+
+**Rejected: WoA value model.** 35k WoA games (valueDataGen WOA=1 -> data/
+value_data_woa/) + base data + Henry x25, MLP-48: held-out 75.3% / AUC 0.839
+on the mixed set. Inside the layer it LOST to the base model (seat1 flips 318
+to-win / 377 to-loss, z -2.2) — the same "retrain drifts the veto" pattern as
+the DAgger rounds. The plumbing stays (valueModel.ts `WoaValueModel`,
+value_weights_woa.json placeholder with mlp=null -> base model is used;
+VALUE_DIRS / VALUE_OUT on valueTrain.ts) for a retrain once Henry's WoA games
+(matches.woa) accumulate.
+
+Harness env: woaAB `WOA_CONTROL=eval0|vm0`, `WOA_POLICY` / `WOA_POLICY_B`,
+`WOA_RATINGS=0`, `WOA_HOOKS=0`, `WOA_TIMING=0`, `WOA_BASE=1`; anvilBench
+`WOA=1`. Benchmarks predate Henry playing WoA; the live test is his WoA
+games, replayable once the era ladder learns the WoA flag.

@@ -60,6 +60,8 @@
     "src/engine/thinValidate.ts",
     "src/engine/thinningSearch.ts",
     "src/engine/thinSensitivity.ts",
-    "src/engine/fuelGuardAB.ts"
+    "src/engine/fuelGuardAB.ts",
+    "src/engine/woaExplore.ts",
+    "src/engine/woaAB.ts"
   ]
 }

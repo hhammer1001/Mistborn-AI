@@ -17,7 +17,9 @@ const EPOCHS = parseInt(process.argv[2] || "4", 10);
 const LR = parseFloat(process.argv[3] || "0.1");
 const L2 = parseFloat(process.argv[4] || "1e-6");
 
-const DIR = new URL("./data/value_data/", import.meta.url).pathname;
+// VALUE_DIRS=a,b: shard directories under data/ (default value_data).
+// VALUE_OUT=<file>: weights file under data/ (default value_weights.json).
+const DIRS = (process.env.VALUE_DIRS ?? "value_data").split(",").map((d) => new URL(`./data/${d}/`, import.meta.url).pathname);
 const NF = VALUE_FEATURE_NAMES.length;
 
 // Exploitable mid-turn resource features. A lookahead maximizing P(win) can
@@ -33,9 +35,9 @@ const DROP_IDX = new Set(VALUE_FEATURE_NAMES.map((n, i) => (DROP.has(n) ? i : -1
 console.log(`masking ${DROP_IDX.size} exploitable features: ${[...DROP].join(", ")}`);
 
 // ── Load shards into packed arrays ──
-const shards = readdirSync(DIR).filter((f) => f.startsWith("shard_") && f.endsWith(".csv"));
+const shards = DIRS.flatMap((d) => readdirSync(d).filter((f) => f.startsWith("shard_") && f.endsWith(".csv")).map((f) => d + f));
 if (shards.length === 0) {
-  console.error(`No shards in ${DIR}`);
+  console.error(`No shards in ${DIRS.join(", ")}`);
   process.exit(1);
 }
 
@@ -72,7 +74,7 @@ if (HENRY_W > 0) {
 }
 
 for (const f of shards) {
-  const lines = readFileSync(DIR + f, "utf8").split("\n");
+  const lines = readFileSync(f, "utf8").split("\n");
   const feats = new Float32Array(lines.length * NF);
   const labels = new Uint8Array(lines.length);
   const held = new Uint8Array(lines.length);
@@ -274,7 +276,7 @@ const evBase = evaluate(wBase, XH, YH, nHeld);
 console.log(`BASELINE held-out: logloss=${evBase.logloss.toFixed(4)} acc=${(evBase.acc * 100).toFixed(2)}% auc=${evBase.auc.toFixed(4)}`);
 
 const HIDDEN = parseInt(process.env.MLP || "0", 10);
-const OUT = new URL("./data/value_weights.json", import.meta.url).pathname;
+const OUT = new URL(`./data/${process.env.VALUE_OUT ?? "value_weights.json"}`, import.meta.url).pathname;
 
 if (HIDDEN > 0) {
   console.log(`training MLP (hidden=${HIDDEN})...`);

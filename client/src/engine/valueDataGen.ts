@@ -46,7 +46,10 @@ const shard = parseInt(process.argv[2] || "0", 10);
 const GAMES = parseInt(process.argv[3] || "4000", 10);
 const SEED_BASE = parseInt(process.argv[4] || "1", 10);
 
-const OUT_DIR = new URL("./data/value_data/", import.meta.url).pathname;
+// WOA=1: Well of Ascension games (expansion market; Anvil plays its WoA
+// layer) written to data/value_data_woa/ for the WoA value model.
+const WOA = process.env.WOA === "1";
+const OUT_DIR = new URL(WOA ? "./data/value_data_woa/" : "./data/value_data/", import.meta.url).pathname;
 mkdirSync(OUT_DIR, { recursive: true });
 const out = createWriteStream(`${OUT_DIR}shard_${shard}.csv`);
 
@@ -118,6 +121,7 @@ for (let i = 0; i < GAMES; i++) {
       names: ["P0", "P1"],
       chars: [c0, c1],
       seed,
+      woa: WOA,
     });
     const winner = game.play();
     if (game.victoryType === "T") continue; // timeout games teach nothing

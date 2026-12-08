@@ -30,9 +30,11 @@ import { SquashV3Bot } from "./squashV3Bot";
 import { SquashV2Bot } from "./squashV2Bot";
 import { ZoomBot } from "./zoomBot";
 import { winProb, valueModelAvailable } from "./valueModel";
-import { dynamicBuffer } from "./squashBotEval";
+import { dynamicBuffer, buildSnapshot, metalUnlockValue } from "./squashBotEval";
+import { woaPickCard, woaChooseAction, woaDiscipleMetal, pickExcludingAllies } from "./anvilWoaHooks";
 import { snapshotGame, restoreGame } from "./gameSnapshot";
 import committedPolicy from "./data/anvil_policy.json";
+import committedWoaPolicy from "./data/anvil_woa_policy.json";
 
 /** cardName -> rating delta. Applied on top of dynamicCardRating. */
 export type AnvilDeltas = Record<string, number>;
@@ -105,6 +107,37 @@ function kLook(seat: keyof AnvilPolicy, character: string, key: string): number 
 }
 function kDelta(seat: keyof AnvilPolicy, character: string, cardName: string): number {
   return policy[seat][character]?.deltas?.[cardName] ?? 0;
+}
+
+// ── Well of Ascension layer ──
+// Learned per-seat rating deltas applied ONLY in WoA games (game.woa). The
+// base rating tables (self-play + analytical) predate the expansion and rate
+// every WoA card ~0, below the buy buffer — without this layer Anvil all but
+// ignores the 37 expansion cards. Base games are untouched by construction.
+
+export interface AnvilWoaPolicy {
+  first: Record<string, number>;
+  second: Record<string, number>;
+}
+const woaPolicy: AnvilWoaPolicy = {
+  first: { ...(committedWoaPolicy as AnvilWoaPolicy).first },
+  second: { ...(committedWoaPolicy as AnvilWoaPolicy).second },
+};
+/** Master switch for the WoA layer (A/B harnesses flip it off for the
+ * "current Anvil" control). */
+export const AnvilWoa = { enabled: true };
+export function setAnvilWoaRatings(seat: keyof AnvilWoaPolicy, table: Record<string, number>): void {
+  woaPolicy[seat] = { ...table };
+}
+/** Per-instance override (head-to-head harness: WoA-Anvil vs Anvil in one
+ * game); undefined = follow AnvilWoa.enabled. */
+type WoaAware = Player & { woaLayer?: boolean };
+function woaOn(bot: Player, game: Game): boolean {
+  return game.woa && ((bot as WoaAware).woaLayer ?? AnvilWoa.enabled);
+}
+function woaDelta(seat: keyof AnvilWoaPolicy, bot: Player, game: Game, cardName: string): number {
+  if (!woaOn(bot, game)) return 0;
+  return woaPolicy[seat][cardName] ?? 0;
 }
 
 // ── Shared value-veto machinery ──
@@ -586,8 +619,33 @@ export class AnvilFirstBot extends SquashV3Bot {
       null, !phase0 || phase0VetoMode === "full");
   }
 
+
+  // ── Well of Ascension hooks (anvilWoaHooks.ts; WoA games only) ──
+  override chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    if (!woaOn(this, game)) return super.chooseAction(actions, game);
+    return woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g));
+  }
+  override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
+    if (woaOn(this, this.game)) {
+      const snap = buildSnapshot(this, this.game, this.evalProfile);
+      const pick = woaPickCard(this, kind, cards, optional, (c) => this.cardRating(c, snap), dynamicBuffer(this.character, snap));
+      if (pick !== undefined) return pick;
+    }
+    return super.pickCardIn(kind, cards, context, optional);
+  }
+  override discardIn(choices: Card[]): number {
+    return pickExcludingAllies(this, choices, (cs) => super.discardIn(cs));
+  }
+  override metalPickIn(kind: string, metals: number[], context: string, optional: boolean): number {
+    if (kind === "disciple" && woaOn(this, this.game)) {
+      const snap = buildSnapshot(this, this.game, this.evalProfile);
+      return woaDiscipleMetal(metals, (m) => metalUnlockValue(m, this, snap));
+    }
+    return super.metalPickIn(kind, metals, context, optional);
+  }
+
   protected override cardRating(card: Card, snap: GameStateSnapshot): number {
-    return super.cardRating(card, snap) + kDelta("first", this.character, card.name);
+    return super.cardRating(card, snap) + kDelta("first", this.character, card.name) + woaDelta("first", this, this.game, card.name);
   }
 
   // ── Heuristic-assumption knobs ──
@@ -781,8 +839,33 @@ export class AnvilSecondBot extends ZoomBot {
     super(deck, game, turnOrder, name, character);
   }
 
+
+  // ── Well of Ascension hooks (anvilWoaHooks.ts; WoA games only) ──
+  override chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    if (!woaOn(this, game)) return super.chooseAction(actions, game);
+    return woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g));
+  }
+  override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
+    if (woaOn(this, this.game)) {
+      const snap = buildSnapshot(this, this.game, this.evalProfile);
+      const pick = woaPickCard(this, kind, cards, optional, (c) => this.cardRating(c, snap), dynamicBuffer(this.character, snap));
+      if (pick !== undefined) return pick;
+    }
+    return super.pickCardIn(kind, cards, context, optional);
+  }
+  override discardIn(choices: Card[]): number {
+    return pickExcludingAllies(this, choices, (cs) => super.discardIn(cs));
+  }
+  override metalPickIn(kind: string, metals: number[], context: string, optional: boolean): number {
+    if (kind === "disciple" && woaOn(this, this.game)) {
+      const snap = buildSnapshot(this, this.game, this.evalProfile);
+      return woaDiscipleMetal(metals, (m) => metalUnlockValue(m, this, snap));
+    }
+    return super.metalPickIn(kind, metals, context, optional);
+  }
+
   protected override cardRating(card: Card, snap: GameStateSnapshot): number {
-    let r = super.cardRating(card, snap) + kDelta("second", this.character, card.name);
+    let r = super.cardRating(card, snap) + kDelta("second", this.character, card.name) + woaDelta("second", this, this.game, card.name);
     // Self-trashers gain value while dead Fundings dilute the deck.
     if (SELF_TRASHERS.has(card.name) && fundingsInDeck(this) >= 3) r += ThinningConfig.buyBoost;
     return r;

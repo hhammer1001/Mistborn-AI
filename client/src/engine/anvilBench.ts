@@ -113,6 +113,9 @@ if (!["seat0", "seat1", "flip"].includes(mode) || !F[oppName]) {
   process.exit(1);
 }
 const fOpp = F[oppName];
+// WOA=1 — play with the Well of Ascension expansion shuffled into the market.
+const WOA = process.env.WOA === "1";
+if (WOA) console.log("Well of Ascension expansion ON (WOA=1)");
 const fAnvil = F.Anvil;
 
 let wins = 0, total = 0;
@@ -129,8 +132,8 @@ for (const cA of CHARS) {
       resetCardIds();
       try {
         const game = anvilFirst
-          ? new Game({ playerFactories: [fAnvil, fOpp], names: ["Anvil", oppName], chars: [cA, cO], seed })
-          : new Game({ playerFactories: [fOpp, fAnvil], names: [oppName, "Anvil"], chars: [cO, cA], seed });
+          ? new Game({ playerFactories: [fAnvil, fOpp], names: ["Anvil", oppName], chars: [cA, cO], seed, woa: WOA })
+          : new Game({ playerFactories: [fOpp, fAnvil], names: [oppName, "Anvil"], chars: [cO, cA], seed, woa: WOA });
         const winner = game.play();
         total++;
         byChar[cA].n++;

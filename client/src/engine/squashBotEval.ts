@@ -6,7 +6,7 @@
  */
 
 import type { Player } from "./player";
-import { Action, Ally } from "./card";
+import { Action, Ally, type Card } from "./card";
 import type { Game } from "./game";
 import { MARKET_DECK } from "./data/marketDeck";
 import { STARTER_DECKS } from "./data/starterDecks";
@@ -392,6 +392,35 @@ export interface GameStateSnapshot {
    * deck is actually built for, rather than just the static character prior. */
   myMissionEngineCount: number;
   myDamageEngineCount: number;
+
+  /** Well of Ascension turn context (null in base games or with
+   * WoaEval.enabled off) — lets the WoA effect codes be valued from what has
+   * actually happened this turn instead of flat constants. */
+  woa: WoaSnapContext | null;
+}
+
+/** Switch for the WoA-aware evaluation (slot metals, Duralumin flares,
+ * context-valued WoA effects). Only WoA cards are affected — base cards have
+ * nextMetal === metal and never carry WoA effect codes. A/B harnesses flip
+ * it off to reproduce the pre-WoA-training evaluator. */
+export const WoaEval = { enabled: true };
+
+export interface WoaSnapContext {
+  eliminated: number;
+  healed: number;
+  coinshotSpent: number;
+  oppLoss: number;
+  burning: number;
+  duralumin: boolean;
+  savantDouble: boolean;
+  oppBoxings: number;
+  /** Best top-ability value among allies in play (any player), market
+   * allies, and eliminated cards by cost cap — filled lazily. */
+  allyTops: Card[];
+  marketAllyTops: Card[];
+  elimPile: Card[];
+  marketBurnEffects: [string, string][];
+  handBurnEffects: [string, string][];
 }
 
 // ── Snapshot Builder ──
@@ -537,7 +566,32 @@ export function buildSnapshot(
   if (game.turncount <= 8 && player.training < 5) gamePhase = "early";
   else if (game.turncount > 20) gamePhase = "late";
 
+  let woa: WoaSnapContext | null = null;
+  // Per-player opt-out (woaLayer === false) lets a head-to-head harness pit
+  // the WoA-trained Anvil against the pre-training one in a single game.
+  if (game.woa && WoaEval.enabled && (player as Player & { woaLayer?: boolean }).woaLayer !== false) {
+    const burnEff = (c: Card): [string, string] | null => (c instanceof Action ? c.burnEffect : null);
+    woa = {
+      eliminated: player.woa.eliminated,
+      healed: player.woa.healed,
+      coinshotSpent: player.woa.coinshotSpent,
+      oppLoss: player.woa.oppLoss,
+      burning: player.burningCount(),
+      duralumin: player.woa.duralumin,
+      savantDouble: player.woa.savantDouble,
+      oppBoxings: opp.curBoxings,
+      allyTops: game.players.flatMap((p) => p.allies).filter((a) => !!a.def.ability1Effect),
+      marketAllyTops: game.market.hand.filter((c) => c instanceof Ally && !!c.def.ability1Effect),
+      elimPile: game.market.discard,
+      marketBurnEffects: game.market.hand.map(burnEff).filter((x): x is [string, string] => !!x),
+      handBurnEffects: player.deck.hand
+        .filter((c) => c instanceof Action && !c.burned && c.metalUsed === 0)
+        .map(burnEff).filter((x): x is [string, string] => !!x),
+    };
+  }
+
   return {
+    woa,
     profile,
     turnOrder: player.turnOrder,
     character: player.character,
@@ -692,28 +746,53 @@ export function estimateEffectValue(
       case "discardDraw": total += a * RV.discardDraw; break;
       case "seek": total += Math.abs(a) * 0.8; break;
       case "choose": total += estimateChooseValue(amounts[i], snap); break;
-      // ── Well of Ascension (rough, untuned estimates) ──
-      case "coinshot": total += Math.min(a, snap.curBoxings) * 3 * damageWeight(snap); break;
-      case "coinshotBonus": total += a * damageWeight(snap); break;
+      // ── Well of Ascension ──
+      // Context-valued when snap.woa is present (WoaEval on, WoA game);
+      // otherwise the original rough constants.
+      case "coinshot": {
+        const k = Math.min(a, snap.curBoxings);
+        total += snap.woa ? k * (3 * damageWeight(snap) - RV.Bx) : k * 3 * damageWeight(snap);
+        break;
+      }
+      case "coinshotBonus":
+        total += snap.woa ? a * snap.woa.coinshotSpent * damageWeight(snap) : a * damageWeight(snap); break;
       case "discardForBx": total += RV.Bx; break;
-      case "bxDraw": total += Math.min(2, snap.curBoxings) * drawWeight(snap); break;
+      case "bxDraw": {
+        const k = Math.min(snap.woa ? a : 2, snap.curBoxings);
+        total += snap.woa ? k * (drawWeight(snap) - RV.Bx) : k * drawWeight(snap);
+        break;
+      }
       case "useOppCard": total += moneyWeight(snap) * 1.5; break;
       case "convince": total += 0.5; break;
       case "atiumDuel": total += 3 * moneyWeight(snap) * 1.2; break;
       case "atiumDuelAgain": total += 3 * moneyWeight(snap); break;
-      case "useAnyAlly": case "marketAlly": case "elimTopCost": total += 2 * moneyWeight(snap); break;
+      case "useAnyAlly":
+        total += snap.woa ? bestTopValue(snap.woa.allyTops, snap, 99) : 2 * moneyWeight(snap); break;
+      case "marketAlly":
+        total += snap.woa ? bestTopValue(snap.woa.marketAllyTops, snap, 99) : 2 * moneyWeight(snap); break;
+      case "elimTopCost":
+        total += snap.woa ? bestTopValue(snap.woa.elimPile, snap, a || 5) : 2 * moneyWeight(snap); break;
       case "searchElim": total += eliminateWeight(snap); break;
-      case "perBurning": total += a * 2 * damageWeight(snap); break;
+      case "perBurning":
+        total += snap.woa ? a * snap.woa.burning * damageWeight(snap) : a * 2 * damageWeight(snap); break;
       case "flareAll": case "forceFlareOrDiscard": case "forceCopperOrDiscard": total += 1; break;
-      case "healToDmg": total += 2 * damageWeight(snap); break;
-      case "elimToMi": total += 1.5 * missionWeight(snap); break;
-      case "drawPerOppLoss": total += drawWeight(snap); break;
-      case "savantDouble": total += 0.5; break;
-      case "savantMarket": total += 2 * moneyWeight(snap); break;
-      case "stealBx": total += a * RV.Bx * 1.5; break;
+      case "healToDmg":
+        total += snap.woa ? snap.woa.healed * damageWeight(snap) : 2 * damageWeight(snap); break;
+      case "elimToMi":
+        total += snap.woa ? a * snap.woa.eliminated * missionWeight(snap) : 1.5 * missionWeight(snap); break;
+      case "drawPerOppLoss":
+        total += snap.woa ? snap.woa.oppLoss * drawWeight(snap) : drawWeight(snap); break;
+      case "savantDouble":
+        total += snap.woa ? sumEffects(snap.woa.handBurnEffects, snap) * 0.5 : 0.5; break;
+      case "savantMarket":
+        total += snap.woa ? sumEffects(snap.woa.marketBurnEffects, snap) * (snap.woa.savantDouble ? 2 : 1) : 2 * moneyWeight(snap); break;
+      case "stealBx":
+        // A stolen boxing is a two-way swing — but only if they have one.
+        total += snap.woa ? Math.min(a, snap.woa.oppBoxings) * RV.Bx * 2 : a * RV.Bx * 1.5; break;
       case "refreshForce": total += RV.R + 0.5; break;
       case "searchAlly": total += 2; break;
-      case "electrum": case "duralumin": total += 1; break;
+      case "electrum": total += 1; break;
+      case "duralumin": total += snap.woa ? duraluminValue(snap) : 1; break;
       case "aluminum": total += 2 * eliminateWeight(snap); break;
       default:
         if (e.startsWith("special")) {
@@ -724,6 +803,37 @@ export function estimateEffectValue(
   }
 
   return total;
+}
+
+/** Best top-ability value among `cards` costing <= maxCost (WoA "use the
+ * top ability of ..." effects). */
+function bestTopValue(cards: Card[], snap: GameStateSnapshot, maxCost: number): number {
+  let best = 0;
+  for (const c of cards) {
+    if (c.cost > maxCost) continue;
+    const d = (c as Card & { data?: string[] }).data;
+    const eff = c instanceof Ally ? c.def.ability1Effect : d?.[3];
+    const amt = c instanceof Ally ? c.def.ability1Amount : d?.[4];
+    if (!eff || eff === "useAnyAlly" || eff === "marketAlly" || eff === "elimTopCost") continue;
+    best = Math.max(best, estimateEffectValue(eff, amt ?? "", snap));
+  }
+  return best;
+}
+
+function sumEffects(effs: [string, string][], snap: GameStateSnapshot): number {
+  let t = 0;
+  for (const [e, a] of effs) if (e !== "savantMarket" && e !== "savantDouble") t += estimateEffectValue(e, a, snap);
+  return t;
+}
+
+/** Duralumin doubles every token flared this turn: worth roughly the extra
+ * abilities those doubled metals can feed (pending ability slots in hand
+ * beyond what the free burn slots cover). */
+function duraluminValue(snap: GameStateSnapshot): number {
+  let pending = 0;
+  for (const c of snap.handActionCards) if (!c.burned) pending += c.capacity - c.metalUsed;
+  const burnSlots = snap.burns;
+  return Math.max(0.3, Math.min(3, pending - burnSlots - 1) * 1.2);
 }
 
 function estimateChooseValue(optionStr: string, snap: GameStateSnapshot): number {
@@ -1346,14 +1456,21 @@ export function metalUnlockValue(
   player: Player,
   snap: GameStateSnapshot,
   excludeCard?: Action,
+  copies = 1,
 ): number {
+  // WoA: one flare under Duralumin supplies two of the metal — worth the
+  // best two unlocks (a two-ability card can consume both).
+  if (copies > 1 && snap.woa) return multiUnlockValue(metalIndex, player, snap, copies, excludeCard);
   let bestValue = 0;
 
   // 1. Check hand cards that could use this metal
   for (const card of snap.handActionCards) {
     if (card === excludeCard) continue;
     if (card.burned || card.metalUsed >= card.capacity) continue;
-    if (card.metal !== metalIndex && !(card.metal === 8 && metalIndex === 8)) continue;
+    // WoA cards may print a different metal per ability line: the next
+    // ability consumes nextMetal (=== metal for every base card).
+    const needs = snap.woa ? card.nextMetal : card.metal;
+    if (needs !== metalIndex && !(needs === 8 && metalIndex === 8)) continue;
 
     // What tier would fire next?
     const nextTier = card.metalUsed + 1;
@@ -1410,6 +1527,23 @@ export const MISSION_INTRINSIC: Record<string, number> = {
   "Crew Hideout": 0.3,
 };
 
+/** Sum of the best `copies` ability unlocks a metal feeds (consecutive
+ * same-metal slots on one card count separately). */
+function multiUnlockValue(metalIndex: number, player: Player, snap: GameStateSnapshot, copies: number, excludeCard?: Action): number {
+  const vals: number[] = [];
+  for (const card of snap.handActionCards) {
+    if (card === excludeCard || card.burned) continue;
+    for (let slot = card.metalUsed + 1; slot <= card.capacity; slot++) {
+      if (card.slotMetal(slot) !== metalIndex) break;
+      const e = card.data[1 + slot * 2], a = card.data[2 + slot * 2];
+      if (e) vals.push(estimateEffectValue(e, a, snap));
+    }
+  }
+  vals.sort((x, y) => y - x);
+  const fromCards = vals.slice(0, copies).reduce((t, v) => t + v, 0);
+  return Math.max(fromCards, metalUnlockValue(metalIndex, player, snap, excludeCard, 1));
+}
+
 // ── Metal Synergy: Burn Order Helper ──
 // Returns the value of burning cardA to fuel cards sharing its metal pair.
 
@@ -1433,9 +1567,10 @@ export function burnSynergyValue(
     // A card uses metalAvailable[card.metal]. So burning card with metal=2 generates
     // metalAvailable for bronze(2) or copper(3). Card with metal=3 would use metalAvailable[3].
     // So we need: the target card's metal to be one of the two metals in the burned card's pair.
+    const needs = snap.woa ? card.nextMetal : card.metal;
     const canFuelCorrect =
       burnCard.metal === 8 || // atium can become any metal
-      (card.metal >= 0 && card.metal < 8 && Math.floor(card.metal / 2) === pairIdx);
+      (needs >= 0 && needs < 8 && Math.floor(needs / 2) === pairIdx);
 
     if (canFuelCorrect) {
       const nextTier = card.metalUsed + 1;

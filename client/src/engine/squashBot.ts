@@ -16,6 +16,7 @@ import {
   estimateEffectValue,
   dynamicCardRating,
   metalUnlockValue,
+  drawWeight,
   burnSynergyValue,
   dynamicBuffer,
   ANALYTICAL_RATINGS,
@@ -274,7 +275,7 @@ export class SquashBot extends Player {
       ];
       if (nextTier >= 1 && nextTier <= 3 && effects[nextTier - 1][0]) {
         const tierVal = estimateEffectValue(effects[nextTier - 1][0], effects[nextTier - 1][1], snap);
-        if (this.metalAvailable[card.metal] > 0) {
+        if (this.metalAvailable[snap.woa ? card.nextMetal : card.metal] > 0) {
           opportunityCost = tierVal;
         } else {
           opportunityCost = tierVal * 0.6;
@@ -312,7 +313,11 @@ export class SquashBot extends Player {
     action: GameActionInternal & { type: "flare_metal" },
     snap: GameStateSnapshot,
   ): number {
-    const metalVal = metalUnlockValue(action.metalIndex, this, snap);
+    // Under Duralumin (WoA) a flare supplies two of the metal.
+    const copies = snap.woa?.duralumin ? 2 : 1;
+    let metalVal = metalUnlockValue(action.metalIndex, this, snap, undefined, copies);
+    // Koloss (WoA ongoing): flaring Pewter draws a card.
+    if (snap.woa && action.metalIndex === 0 && this.hasAlly("Koloss")) metalVal += drawWeight(snap);
     // Flare doesn't use a burn slot, but the token becomes "spent" (needs refresh later).
     // Slightly higher long-term cost than burning.
     return metalVal - 1.5;
