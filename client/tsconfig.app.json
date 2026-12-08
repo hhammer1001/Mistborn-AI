@@ -56,6 +56,10 @@
     "src/engine/twinReport.ts",
     "src/engine/selfplaySquashV2VsZoomBase.ts",
     "src/engine/selfplaySquashV3Mirror.ts",
-    "src/engine/vsOppStore.ts"
+    "src/engine/vsOppStore.ts",
+    "src/engine/thinValidate.ts",
+    "src/engine/thinningSearch.ts",
+    "src/engine/thinSensitivity.ts",
+    "src/engine/fuelGuardAB.ts"
   ]
 }
