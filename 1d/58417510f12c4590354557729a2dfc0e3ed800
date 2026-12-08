@@ -1,0 +1,42 @@
+client/src/engine/bot.ts
+  s_f348860763024f::t_15a9c4f5f50f45 333
+  s_f348860763024f::t_7f26c0bd9354cb 3
+client/src/engine/twitchBot.ts
+  s_f348860763024f::t_7f26c0bd9354cb 3
+  s_f348860763024f::t_15a9c4f5f50f45 130
+client/src/engine/player.ts
+  s_f348860763024f::t_ffc33fa248e4b9 1,399,700,706-707,709,731
+  s_f348860763024f::t_ccff69b4422824 232-233,387,736,894-895,898,903,944,949,1048-1052,1107,1116,1123,1130,1138,1146,1148,1318,1321-1322,1324,1326-1333,1336-1337,1339-1347,1349,1352,1356-1373,1375-1379
+  s_f348860763024f::t_5b204a2277051f 1316-1317,1334-1335,1338,1374
+client/src/engine/woaCardTest.ts
+  s_f348860763024f::t_aef72f54c0ce1f 298-314
+  s_f348860763024f::t_0768a490ae91da 249-264
+  s_f348860763024f::t_46e696c18b43cc 265-297
+client/src/engine/woaState.ts
+  s_f348860763024f::t_ccff69b4422824 33-35
+client/src/engine/card.ts
+  s_f348860763024f::t_ffc33fa248e4b9 406-420,431-432
+  s_f348860763024f::t_399faf96263843 433
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_15a9c4f5f50f45 251
+  s_f348860763024f::t_7f26c0bd9354cb 11
+client/src/engine/synergyBot.ts
+  s_f348860763024f::t_7f26c0bd9354cb 15
+  s_f348860763024f::t_15a9c4f5f50f45 417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1d58417510f12c4590354557729a2dfc0e3ed800",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
