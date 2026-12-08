@@ -227,4 +227,23 @@ const useMetal = (c: Action) => (a: GameActionInternal) => a.type === "use_metal
   check("Buy + Eliminate an Item resolves its effect", me.atium === 1 && game.market.discard.includes(bead) && !me.deck.discard.includes(bead));
 }
 
+// Discard effects may take an ally that came into play this turn, unused
+{
+  const { me } = setup();
+  const oldAlly = createCard(WOA_DECK.find((d) => d.name === "Hostage")!) as Ally;
+  me.allies.push(oldAlly);
+  me.woa.alliesAtLastTurnEnd = [oldAlly.id];
+  const fresh = createCard(WOA_DECK.find((d) => d.name === "King")!) as Ally;
+  const used = createCard(WOA_DECK.find((d) => d.name === "Koloss")!) as Ally;
+  me.allies.push(fresh, used);
+  used.available1 = false;
+  const opts = me.discardOptions();
+  check("fresh unused ally is a discard option; old / used allies aren't",
+    opts.includes(fresh) && !opts.includes(oldAlly) && !opts.includes(used));
+  me.discardChosen(fresh);
+  check("discarding it leaves play into the discard pile", !me.allies.includes(fresh) && me.deck.discard.includes(fresh));
+  act(me, (a) => a.type === "end_actions");
+  check("end of turn records allies in play", me.woa.alliesAtLastTurnEnd.includes(used.id));
+}
+
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

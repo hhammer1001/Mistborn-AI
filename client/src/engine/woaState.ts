@@ -32,6 +32,10 @@ export interface WoaTurnState {
   duelCardIds: number[];
   /** Where the Item currently being played ends up. */
   itemDest: "discard" | "top" | "elim";
+  /** Ally ids in play when this player's previous turn ended. Anything in
+   *  play now that isn't listed came into play this turn (discardable while
+   *  unused). Set by Player.endTurnCleanup, not reset with the rest. */
+  alliesAtLastTurnEnd: number[];
 }
 
 export function freshWoaTurn(): WoaTurnState {
@@ -48,9 +52,10 @@ export function freshWoaTurn(): WoaTurnState {
     bodyguardPaid: false,
     duelCardIds: [],
     itemDest: "discard",
+    alliesAtLastTurnEnd: [],
   };
 }
 
 export function cloneWoaTurn(s: WoaTurnState): WoaTurnState {
-  return { ...s, duelCardIds: [...s.duelCardIds] };
+  return { ...s, duelCardIds: [...s.duelCardIds], alliesAtLastTurnEnd: [...s.alliesAtLastTurnEnd] };
 }

@@ -616,18 +616,44 @@ export class Player {
     return choices;
   }
 
+  /** Allies that came into play this turn and haven't used any ability
+   *  (directly or via Riot). Physically they'd still be in hand, so discard
+   *  effects may take them. */
+  freshUnusedAllies(): Ally[] {
+    const old = new Set(this.woa.alliesAtLastTurnEnd);
+    return this.allies.filter((a) =>
+      !old.has(a.id) &&
+      (!a.def.ability1Effect ||
+        (a.available1 && a.availableRiot && (!a.def.ability2Effect || a.available2))));
+  }
+
+  /** Everything a discard effect may take: discardable hand cards, then
+   *  fresh unused allies. */
+  discardOptions(): Card[] {
+    return [...this.discardableHand(), ...this.freshUnusedAllies()];
+  }
+
+  /** Discard one card chosen from discardOptions(): Funding hands back its
+   *  money; an ally leaves play (undoing its on-play effect). */
+  discardChosen(card: Card) {
+    if (card instanceof Ally && this.allies.includes(card)) {
+      this.applyKillAlly(card);
+      return;
+    }
+    if (card instanceof Funding) this.curMoney -= 1;
+    const idx = this.deck.hand.indexOf(card);
+    if (idx !== -1) this.deck.hand.splice(idx, 1);
+    this.deck.discard.push(card);
+  }
+
   /** Kar I: discard a card, then draw a card. */
   discardDraw(amount: number) {
     for (let i = 0; i < amount; i++) {
-      const choices = this.discardableHand();
+      const choices = this.discardOptions();
       if (choices.length === 0) return;
       const choice = this.discardIn(choices);
       if (choice < 0 || choice >= choices.length) return;
-      const card = choices[choice];
-      if (card instanceof Funding) this.curMoney -= 1;
-      const idx = this.deck.hand.indexOf(card);
-      if (idx !== -1) this.deck.hand.splice(idx, 1);
-      this.deck.discard.push(card);
+      this.discardChosen(choices[choice]);
       this.draw(1);
     }
   }
@@ -1041,14 +1067,11 @@ export class Player {
 
   discardForBx() {
     for (;;) {
-      const choices = this.discardableHand();
+      const choices = this.discardOptions();
       if (choices.length === 0) return;
       const i = this.pickCardIn("traverse_discard", choices, "Traverse: discard a card to gain a boxing", true);
       if (i < 0 || i >= choices.length) return;
-      const card = choices[i];
-      if (card instanceof Funding) this.curMoney -= 1;
-      this.deck.hand.splice(this.deck.hand.indexOf(card), 1);
-      this.deck.discard.push(card);
+      this.discardChosen(choices[i]);
       this.curBoxings += 1;
     }
   }
@@ -1378,6 +1401,7 @@ export class Player {
     this.deck.cleanUp(this, game.market);
     for (const ally of this.allies) ally.reset();
     this.woa = freshWoaTurn();
+    this.woa.alliesAtLastTurnEnd = this.allies.map((a) => a.id);
   }
 
   // ── Action generation ──

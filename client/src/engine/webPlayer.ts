@@ -126,7 +126,7 @@ export class WebPlayer extends Player {
     if (resp !== undefined) return Number(resp);
 
     const options: PromptOption[] = choices.map((c, i) => ({
-      index: i, name: c.name, cardId: c.id, source: "hand",
+      index: i, name: c.name, cardId: c.id, source: c instanceof Ally && this.allies.includes(c) ? "in play" : "hand",
     }));
     options.push({ index: -1, name: "Skip", source: "skip" });
     throw new PromptNeeded("discard", options, "Choose a card to discard, then draw");
