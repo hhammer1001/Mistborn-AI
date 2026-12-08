@@ -24,6 +24,7 @@ import { createAnvilBot } from "./anvilBot";
 import { SynergyBotPrime } from "./synergyBot";
 import { RandomBot } from "./randomBot";
 import { PromptNeeded } from "./prompt";
+import { cloneWoaTurn, type WoaTurnState } from "./woaState";
 import type { GameActionInternal } from "./types";
 import { METAL_NAMES } from "./types";
 
@@ -108,6 +109,7 @@ interface PlayerSnapshot {
   discardIds: number[];
   setAsideIds: number[];
   eliminatedCardNames: string[];
+  woa: WoaTurnState;
 }
 
 interface CardStateSnap {
@@ -266,6 +268,8 @@ export interface GameSessionOpts {
    *  per-player initial decks, mid-game shuffles, per-bot exploration) are
    *  derived from this single value via splitSeed. */
   seed?: number;
+  /** Shuffle the Well of Ascension expansion into the market. */
+  woa?: boolean;
 }
 
 export class GameSession {
@@ -281,7 +285,15 @@ export class GameSession {
   // Prompt / replay state
   private _pending_prompt: PromptNeeded | null = null;
   private _pending_action_index: number | null = null;
-  private _accumulated_responses: [string, number | boolean][] = [];
+  /** Prompt answers for the action being replayed: [type, value, seat that
+   *  answered]. The seat matters for off-turn prompts, where the defender
+   *  answers mid-way through the attacker's action. */
+  private _accumulated_responses: [string, number | boolean, number][] = [];
+  /** Human whose action is being replayed while the *other* human answers an
+   *  off-turn prompt (online play). Null otherwise. */
+  private _prompt_actor: 0 | 1 | null = null;
+  /** Bot action paused for a human defender's off-turn prompt answer. */
+  private _pending_bot_prompt: { action: GameActionInternal } | null = null;
   private _cached_raw: GameActionInternal[] | null = null;
   private _cloud_damage = 0;
   private _defender_hp_at_turn_start: number | null = null;
@@ -417,7 +429,9 @@ export class GameSession {
       testDeck: opts.testDeck ?? false,
       seed: opts.seed,
       firstPlayer: first,
+      woa: opts.woa ?? false,
     });
+    this.game.offTurnPrompts = true;
     this.players = this.game.players;
     this.game.turncount = 1;
 
@@ -473,6 +487,7 @@ export class GameSession {
       discardIds: p.deck.discard.map((c) => c.id),
       setAsideIds: p.deck.setAside.map((c) => c.id),
       eliminatedCardNames: [...p.eliminatedCardNames],
+      woa: cloneWoaTurn(p.woa),
     }));
     const cardStates = new Map<number, CardStateSnap>();
     for (const c of this._allCards()) {
@@ -547,6 +562,7 @@ export class GameSession {
       p.deck.discard = ps.discardIds.map((id) => byId.get(id)!).filter(Boolean);
       p.deck.setAside = ps.setAsideIds.map((id) => byId.get(id)!).filter(Boolean);
       p.eliminatedCardNames = [...ps.eliminatedCardNames];
+      p.woa = cloneWoaTurn(ps.woa);
     }
     for (const [id, s] of snap.cardStates) {
       const c = byId.get(id);
@@ -691,15 +707,19 @@ export class GameSession {
     if (!this.canUndo()) return false;
     const snap = this._undoStack.pop()!;
     this._restoreSnapshot(snap);
-    // Trim any log entries added since the snapshot was taken. Works for
-    // single actions and composite (multi-step) actions uniformly.
+    this._trimLogsTo(snap);
+    this._cached_raw = null;
+    return true;
+  }
+
+  /** Drop log entries and action events added since `snap` was taken. Works
+   *  for single and composite (multi-step) actions uniformly. */
+  private _trimLogsTo(snap: GameSnapshot): void {
     this._logs[0].length = Math.min(this._logs[0].length, snap.logLengths[0]);
     this._logs[1].length = Math.min(this._logs[1].length, snap.logLengths[1]);
     this._logRead[0] = Math.min(this._logRead[0], this._logs[0].length);
     this._logRead[1] = Math.min(this._logRead[1], this._logs[1].length);
     this._actionEvents.length = Math.min(this._actionEvents.length, snap.actionEventsLength);
-    this._cached_raw = null;
-    return true;
   }
 
   // ── Action source name (for logs) ──
@@ -723,6 +743,7 @@ export class GameSession {
       case "buy_boxing": return "Bought Boxing (2 money → 1 boxing)";
       case "advance_mission": return `Mission ${action.mission.name}`;
       case "refresh_metal": return `Refresh ${METAL_NAMES[action.metalIndex]} with ${action.card.name}`;
+      case "play_item": return `Played ${action.card.name}`;
       default: return null;
     }
   }
@@ -837,8 +858,7 @@ export class GameSession {
 
     if (this.phase === "sense_defense" && this.activePlayer === perspective) {
       const p = this.players[perspective];
-      state["senseCards"] = p.deck.hand
-        .filter((c): c is Action => c instanceof Action && c.data[9] === "sense")
+      state["senseCards"] = p.senseCards()
         .map((c) => ({ cardId: c.id, name: c.name, amount: parseInt(c.data[10], 10) }));
       if (this._pending_advance_action && this._pending_advance_action.type === "advance_mission") {
         state["senseMissionName"] = this._pending_advance_action.mission.name;
@@ -920,7 +940,7 @@ export class GameSession {
     }
 
     const action = this._cached_raw![actionIndex];
-    p.clearPromptResponses?.();
+    for (const pl of this.players) (pl as WebPlayer).clearPromptResponses?.();
 
     // Record the call for replay before we mutate any state.
     this._pushActionEvent("action", playerIndex, { actionIndex });
@@ -928,7 +948,7 @@ export class GameSession {
     // end_actions: session-managed flow (defer cleanUp until after damage phase
     // so the player can still see their hand during damage assignment).
     if (action.type === "end_actions") {
-      const autoBoxings = Math.floor(p.curMoney / 2);
+      const autoBoxings = p.endActions();
       if (autoBoxings > 0) {
         this._logs[playerIndex].push({
           turn: this.game.turncount,
@@ -936,16 +956,6 @@ export class GameSession {
           actionType: "auto_boxing",
         });
       }
-      p.curBoxings += autoBoxings;
-      p.curMoney = 0;  // pMoney is applied at the start of the next turn instead
-      p.curMission = 0;
-      p.metalTokens = p.metalTokens.map((v) => p.resetToken(v));
-      p.metalTokens[8] = 0;
-      p.metalAvailable = new Array(9).fill(0);
-      p.metalBurned = new Array(9).fill(0);
-      p.charAbility1 = true;
-      p.charAbility2 = true;
-      p.charAbility3 = true;
 
       this._defender_hp_at_turn_start = this.players[1 - playerIndex].curHealth;
 
@@ -956,7 +966,9 @@ export class GameSession {
       }
 
       this._cached_raw = null;
-      this._pending_prompt = null;
+      // The bot's turn may have run inline and paused on an off-turn prompt
+      // for this player — keep that one.
+      if (!this._pending_bot_prompt) this._pending_prompt = null;
       this._preActionSnapshot = null;
       this._playerSnapBefore = null;
       this._undoStack = [];
@@ -997,7 +1009,7 @@ export class GameSession {
       if (
         !this._isBot(oppIndex) &&
         oppWeb._sense_flag === null &&
-        opp.deck.hand.some((c) => c instanceof Action && c.data[9] === "sense")
+        opp.senseCards().length > 0
       ) {
         this._pending_advance_action = action;
         this.phase = "sense_defense";
@@ -1095,6 +1107,11 @@ export class GameSession {
       if (e instanceof PromptNeeded) {
         this._pending_prompt = e;
         this.phase = "awaiting_prompt";
+        // Off-turn prompt: the opponent answers; the actor resumes after.
+        if (e.playerIndex !== undefined && e.playerIndex !== playerIndex) {
+          this._prompt_actor = playerIndex as 0 | 1;
+          this.activePlayer = e.playerIndex as 0 | 1;
+        }
         if (this._preActionSnapshot) this._restoreSnapshot(this._preActionSnapshot);
         this._cached_raw = null;
         const [, raw] = p.serializeActions(this.game);
@@ -1266,25 +1283,92 @@ export class GameSession {
     if (promptType !== this._pending_prompt.promptType) {
       return { error: `Expected prompt type ${this._pending_prompt.promptType}, got ${promptType}` };
     }
+    if (this._pending_bot_prompt) return this._resumeBotPrompt(playerIndex, promptType, value);
     if (this._preActionSnapshot === null || this._pending_action_index === null) {
       return { error: "No pre-action snapshot — cannot replay" };
     }
 
-    this._accumulated_responses.push([promptType, value]);
+    this._accumulated_responses.push([promptType, value, playerIndex]);
     this._pending_prompt = null;
     this.phase = "actions";
 
     this._pushActionEvent("prompt", playerIndex, { promptType, value });
 
-    const p = this.players[playerIndex] as WebPlayer;
+    // An off-turn answer hands control back to the human whose action it is.
+    const actor = this._prompt_actor ?? playerIndex;
+    this._prompt_actor = null;
+    this.activePlayer = actor as 0 | 1;
+
+    const p = this.players[actor] as WebPlayer;
     const [, raw] = p.serializeActions(this.game);
     this._cached_raw = raw;
     const action = this._cached_raw[this._pending_action_index];
-    p.clearPromptResponses();
-    for (const [ptype, pvalue] of this._accumulated_responses) {
-      p.setPromptResponse(ptype, pvalue);
+    this._applyPromptResponses();
+    return this._attemptAction(action, actor);
+  }
+
+  /** Load every accumulated prompt answer into the seat that gave it. */
+  private _applyPromptResponses(): void {
+    for (const pl of this.players) (pl as WebPlayer).clearPromptResponses?.();
+    for (const [ptype, pvalue, seat] of this._accumulated_responses) {
+      (this.players[seat] as WebPlayer).setPromptResponse?.(ptype, pvalue);
     }
-    return this._attemptAction(action, playerIndex);
+  }
+
+  /** Perform one bot action. When it needs an off-turn answer from the human
+   *  defender (forced flare / discard), roll back, pause on that prompt and
+   *  return true; respondToPrompt resumes via _resumeBotPrompt. */
+  private _performBotAction(action: GameActionInternal, botIndex: 0 | 1, defenderIndex: 0 | 1): boolean {
+    const bot = this.players[botIndex];
+    const simulating = (bot as Player & { _simulating?: boolean })._simulating === true;
+    if (simulating || this._isBot(defenderIndex)) {
+      bot.performAction(action, this.game);
+      return false;
+    }
+    const snap = this._takeSnapshot();
+    this._applyPromptResponses();
+    try {
+      bot.performAction(action, this.game);
+    } catch (e) {
+      if (!(e instanceof PromptNeeded)) throw e;
+      this._restoreSnapshot(snap);
+      this._trimLogsTo(snap);
+      this._pending_bot_prompt = { action };
+      this._pending_prompt = e;
+      this.phase = "awaiting_prompt";
+      this.activePlayer = defenderIndex;
+      return true;
+    }
+    this._pending_bot_prompt = null;
+    this._accumulated_responses = [];
+    for (const pl of this.players) (pl as WebPlayer).clearPromptResponses?.();
+    return false;
+  }
+
+  /** Human defender answered an off-turn prompt during a bot's action:
+   *  replay that action with the answer, then continue the bot's turn. */
+  private _resumeBotPrompt(playerIndex: number, promptType: string, value: number | boolean): Record<string, unknown> {
+    const pending = this._pending_bot_prompt!;
+    const turn = this._bot_turn;
+    if (!turn) return { error: "No bot turn to resume" };
+    this._accumulated_responses.push([promptType, value, playerIndex]);
+    this._pending_prompt = null;
+    this.phase = "actions";
+    this.activePlayer = turn.botIndex;
+    this._pushActionEvent("prompt", playerIndex, { promptType, value });
+
+    if (this._performBotAction(pending.action, turn.botIndex, turn.defenderIndex)) {
+      return this._returnState(playerIndex);
+    }
+    if (pending.action.type === "end_actions") {
+      if (this._drainBotPendingKills()) return this._returnState(playerIndex);
+    } else if (this._runBotActionsStep()) {
+      return this._returnState(playerIndex);
+    }
+    turn.step = "damage";
+    if (this._runBotDamageStep()) return this._returnState(playerIndex);
+    this._finishBotTurn();
+    return this._returnState(playerIndex);
   }
 
   assignDamage(playerIndex: number, targetIndex: number): Record<string, unknown> {
@@ -1501,7 +1585,7 @@ export class GameSession {
     let usedSenseCard: Action | undefined = undefined;
     if (cardId !== null && advance.type === "advance_mission") {
       usedSenseCard = defender.deck.hand.find(
-        (c): c is Action => c instanceof Action && c.id === cardId && c.data[9] === "sense",
+        (c): c is Action => c.id === cardId && defender.isSenseCard(c),
       );
     }
     this.players[attackerIndex].performAction(advance, this.game);
@@ -1567,7 +1651,7 @@ export class GameSession {
       let usedSenseCard: Action | undefined = undefined;
       if (cardId !== null && pending.type === "advance_mission") {
         usedSenseCard = defender.deck.hand.find(
-          (c): c is Action => c instanceof Action && c.id === cardId && c.data[9] === "sense",
+          (c): c is Action => c.id === cardId && defender.isSenseCard(c),
         );
       }
       this._resolvingSense = true;
@@ -1733,8 +1817,7 @@ export class GameSession {
     // the damage phase). Bots already cleaned up inside performAction("end_actions")
     // before attack — don't double-clean.
     if (!this._isBot(pi)) {
-      p.deck.cleanUp(p, this.game.market);
-      for (const ally of p.allies) ally.reset();
+      p.endTurnCleanup(this.game);
       // Drain before _startNextTurn advances turncount so the new-hand draw
       // + any shuffle land in this player's turn block, not the next one.
       this._drainDeckEvents();
@@ -2045,7 +2128,7 @@ export class GameSession {
       if (this._drainBotPendingKills()) return true;
 
       const actions = bot.availableActions(this.game);
-      const action = bot.selectAction(actions, this.game);
+      const action = bot.chooseAction(actions, this.game);
       const missionBefore = bot.curMission;
 
       // Sense-defense decision for an advance against a human defender.
@@ -2055,7 +2138,7 @@ export class GameSession {
         !this._isBot(turn.defenderIndex)
       ) {
         const defender = this.players[turn.defenderIndex] as WebPlayer;
-        const hasSense = defender.deck.hand.some((c) => c instanceof Action && c.data[9] === "sense");
+        const hasSense = defender.senseCards().length > 0;
         if (hasSense) {
           if (this._senseQueue.length > 0) {
             // Pre-committed in the modal: block this advance without prompting.
@@ -2078,7 +2161,7 @@ export class GameSession {
         }
       }
 
-      bot.performAction(action, this.game);
+      if (this._performBotAction(action, turn.botIndex, turn.defenderIndex)) return true;
       if (bot.curMission > missionBefore) this._senseMissionAdded = true;
 
       if (action.type === "end_actions") {

@@ -2,6 +2,7 @@ import { Card, Ally, Funding, createCard } from "./card";
 import type { CardDef } from "./types";
 import { STARTER_DECKS } from "./data/starterDecks";
 import { MARKET_DECK } from "./data/marketDeck";
+import { WOA_DECK } from "./data/woaDeck";
 import { CHARACTER_DEFS } from "./data/characters";
 import { Rng } from "./rng";
 
@@ -16,7 +17,7 @@ export function starterDeckGroup(characterCode: string): 0 | 1 {
   return owner ? owner.deckGroup : 1;
 }
 
-function shuffle<T>(arr: T[], rng: Rng): T[] {
+export function shuffle<T>(arr: T[], rng: Rng): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = rng.nextInt(i + 1);
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -170,17 +171,24 @@ export class PlayerDeck extends Deck {
 
 // ── Market ──
 
+/** Card definitions in the market deck for the chosen expansion set. The
+ *  base deck order is kept first so base-only games shuffle identically to
+ *  before the expansion existed (same card ids, same RNG draws). */
+export function marketDeckDefs(woa: boolean): CardDef[] {
+  return woa ? [...MARKET_DECK, ...WOA_DECK] : MARKET_DECK;
+}
+
 export class Market extends Deck {
   /** marketRng is consumed exactly once for the initial shuffle (and is
    *  intentionally an independent stream so the market order stays fixed
    *  across unrelated changes). gameRng handles any future reshuffle. */
-  constructor(testDeck: boolean, marketRng: Rng, gameRng: Rng) {
+  constructor(testDeck: boolean, marketRng: Rng, gameRng: Rng, woa = false) {
     super();
     this.rng = gameRng;
     if (testDeck) {
       this._buildTestDeck();
     } else {
-      for (const def of MARKET_DECK) {
+      for (const def of marketDeckDefs(woa)) {
         this.cards.push(createCard(def));
       }
     }

@@ -43,6 +43,8 @@ export class Card {
         ? METAL_NAMES[this.metal]
         : "unknown",
       sought: this.sought,
+      ...(this.def.text ? { text: this.def.text } : {}),
+      ...(this.def.expansion ? { expansion: this.def.expansion } : {}),
     };
   }
 
@@ -115,6 +117,24 @@ export class Action extends Card {
     }
   }
 
+  /** Metal that feeds ability slot `slot` (1-based). Well of Ascension cards
+   *  can print a different metal per ability line; base cards use `metal`. */
+  slotMetal(slot: number): number {
+    if (slot === 2 && this.def.ability2Metal !== undefined) return this.def.ability2Metal;
+    if (slot === 3 && this.def.ability3Metal !== undefined) return this.def.ability3Metal;
+    return this.metal;
+  }
+
+  /** Metal the next Use Metal on this card consumes. */
+  get nextMetal(): number {
+    return this.slotMetal(this.metalUsed + 1);
+  }
+
+  /** The card's burn (Savant) effect, if any. */
+  get burnEffect(): [string, string] | null {
+    return this._burnEff ? [this._burnEff, this._burnAmt] : null;
+  }
+
   // Access abilities by data index (for compatibility with engine logic)
   // data[3]=ab1eff, data[4]=ab1amt, data[5]=ab2eff, ... data[9]=activeEff, data[10]=activeAmt, data[11]=burnEff, data[12]=burnAmt
   get data(): string[] {
@@ -175,6 +195,8 @@ export class Action extends Card {
       type: "action" as const,
       capacity: this.capacity,
       metalUsed: this.metalUsed,
+      nextMetal: this.nextMetal,
+      slotMetals: Array.from({ length: this.capacity }, (_, i) => this.slotMetal(i + 1)),
       burned: this.burned,
       abilities: this._getAbilities(),
       abilitySlots: this._getAbilitySlots(),
@@ -365,6 +387,32 @@ export class Funding extends Card {
   }
 }
 
+// ── Item Card (Well of Ascension) ──
+
+/** A card with no metal vial (Gold, Electrum, Aluminum, Duralumin, Supply
+ *  Cache, Atium Bead). Played from hand at no metal cost via `play_item`;
+ *  the effect resolves through Player.resolve like any ability. Where the
+ *  card goes afterwards (discard / top of deck / eliminated) is decided by
+ *  the effect — see Player.playItem. */
+export class Item extends Card {
+  constructor(def: CardDef) {
+    super(def);
+  }
+
+  get effect(): [string, string] {
+    return [this.def.ability1Effect ?? "", this.def.ability1Amount ?? ""];
+  }
+
+  override toJSON() {
+    const [effect, amount] = this.effect;
+    return {
+      ...super.toJSON(),
+      type: "item" as const,
+      abilities: effect ? [{ effect, amount }] : [],
+    };
+  }
+}
+
 // ── Factory ──
 
 export function createCard(def: CardDef): Card {
@@ -372,6 +420,7 @@ export function createCard(def: CardDef): Card {
     case 1: return new Funding(def);
     case 2: return new Action(def);
     case 3: return new Ally(def);
+    case 4: return new Item(def);
     default: return new Card(def);
   }
 }

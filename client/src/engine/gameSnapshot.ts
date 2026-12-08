@@ -17,6 +17,7 @@ type PendingKill = Game["pendingKills"][number];
 import { Action, Ally, Card } from "./card";
 import type { Player } from "./player";
 import type { Rng } from "./rng";
+import { cloneWoaTurn, type WoaTurnState } from "./woaState";
 
 interface PlayerSnap {
   curDamage: number;
@@ -45,6 +46,7 @@ interface PlayerSnap {
   discardIds: number[];
   setAsideIds: number[];
   eliminatedCardNames: string[];
+  woa: WoaTurnState;
 }
 
 interface CardStateSnap {
@@ -117,6 +119,7 @@ export function snapshotGame(game: Game): GameStateSnap {
     discardIds: p.deck.discard.map((c) => c.id),
     setAsideIds: p.deck.setAside.map((c) => c.id),
     eliminatedCardNames: [...p.eliminatedCardNames],
+    woa: cloneWoaTurn(p.woa),
   }));
 
   const cardStates = new Map<number, CardStateSnap>();
@@ -189,6 +192,7 @@ export function restoreGame(game: Game, snap: GameStateSnap): void {
     p.deck.discard = ps.discardIds.map((id) => byId.get(id)!).filter(Boolean);
     p.deck.setAside = ps.setAsideIds.map((id) => byId.get(id)!).filter(Boolean);
     p.eliminatedCardNames = [...ps.eliminatedCardNames];
+    p.woa = cloneWoaTurn(ps.woa);
   }
 
   for (const [id, s] of snap.cardStates) {

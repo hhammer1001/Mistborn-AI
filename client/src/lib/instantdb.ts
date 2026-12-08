@@ -68,6 +68,7 @@ const schema = i.schema({
       forfeiter: i.number(),               // 0 | 1 | -1 (-1 = natural end)
       missionNames: i.any(),               // string[]
       testDeck: i.boolean(),
+      woa: i.boolean().optional(),           // Well of Ascension expansion on
       // Replay payload — root seed + structured action log. schemaVersion
       // lets future shape changes coexist with older recorded matches.
       seed: i.number().optional(),

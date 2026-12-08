@@ -29,6 +29,8 @@ export interface ReplayParams {
   /** Whether the user goes first this game. Mirrors the original match's
    *  firstPlayerIndex relative to the chosen seat. */
   meFirst: boolean;
+  /** Market included Well of Ascension (false for older records). */
+  woa: boolean;
   /** Original bot strategy (if known) so the replay can default to it. Empty
    *  string for PvP matches. */
   botStrategy: string;
@@ -91,6 +93,7 @@ export function PastMatchView({ matchId, userId, onBack, onReplay }: Props) {
       oppCharacter: oppChar,
       meFirst: firstPlayerIndex === seatIndex,
       botStrategy: match.botStrategy ?? "",
+      woa: match.woa ?? false,
     });
   };
 

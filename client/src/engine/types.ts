@@ -1,7 +1,7 @@
 // ── Card data definition (replaces CSV row arrays) ──
 
 export interface CardDef {
-  cardType: 1 | 2 | 3; // 1=Funding, 2=Action, 3=Ally
+  cardType: 1 | 2 | 3 | 4; // 1=Funding, 2=Action, 3=Ally, 4=Item (no metal; played free from hand)
   name: string;
   cost: number;
   metal: number; // 0-8 index, -1 for neutral
@@ -18,6 +18,21 @@ export interface CardDef {
   activeAmount?: string;
   burnEffect?: string;
   burnAmount?: string;
+  /** Metal that feeds ability 2 / 3 when it differs from the card's own metal
+   *  (Well of Ascension cards print a different metal per ability line, e.g.
+   *  Snatch is Iron, "+Tin"). Omitted = same as `metal`. */
+  ability2Metal?: number;
+  ability3Metal?: number;
+  /** Off-turn React (Intrude): flare this metal and draw this many cards when
+   *  the card is spent as a sense. The card is only playable while that
+   *  metal's token is unused. */
+  reactFlare?: number;
+  reactDraw?: number;
+  /** Which expansion the card ships in. Omitted = base game. */
+  expansion?: "woa";
+  /** Printed rules text, shown verbatim in tooltips instead of the text the
+   *  UI would otherwise synthesize from effect codes. */
+  text?: { label: string; text: string }[];
   // Ally fields (cardType 3):
   health?: number;
   defenseType?: string; // "D" for defender, "Pc" for perm draw, "B" for extra burn
@@ -63,7 +78,8 @@ export type ActionType =
   | "buy_with_boxings"
   | "buy_elim_boxings"
   | "buy_boxing"
-  | "use_boxing";
+  | "use_boxing"
+  | "play_item";
 
 // Engine-internal action objects (discriminated union).
 // These hold live object references and are used inside the engine only.
@@ -91,7 +107,8 @@ export type GameActionInternal =
   | { type: "buy_with_boxings"; index: number; card: Card; boxingsCost: number }
   | { type: "buy_elim_boxings"; index: number; card: Card; boxingsCost: number }
   | { type: "buy_boxing"; index: number }
-  | { type: "use_boxing"; index: number };
+  | { type: "use_boxing"; index: number }
+  | { type: "play_item"; index: number; card: Card };
 
 // Serialized action for the frontend UI (JSON-safe, no object references)
 export interface SerializedGameAction {
@@ -125,6 +142,7 @@ export const ACTION_TYPE_TO_CODE: Record<ActionType, number> = {
   buy_elim_boxings: 14,
   buy_boxing: 15,
   use_boxing: 16,
+  play_item: 17,
 };
 
 // ── Metal constants ──

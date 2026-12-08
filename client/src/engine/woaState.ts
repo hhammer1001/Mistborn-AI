@@ -1,0 +1,56 @@
+/**
+ * Per-turn bookkeeping for Well of Ascension mechanics. Kept as one plain,
+ * JSON-safe object on Player so every snapshot / restore / clone path copies
+ * it the same way (session.ts, gameSnapshot.ts and copyPlayerState all call
+ * cloneWoaTurn — add new fields here, not in those files).
+ *
+ * Reset at the start of the owner's actions (end_actions → freshWoaTurn).
+ */
+export interface WoaTurnState {
+  /** Boxings spent on Coinshot abilities this turn (Reinforced Shot). */
+  coinshotSpent: number;
+  /** Cards this player eliminated from their own collection this turn (Lead). */
+  eliminated: number;
+  /** Healing gained this turn (Pewter Drag). */
+  healed: number;
+  /** Cards discarded + metals flared by opponents because of this player's
+   *  effects this turn (Without a Trace). */
+  oppLoss: number;
+  /** Research: Savant (burn) effects resolve twice this turn. */
+  savantDouble: boolean;
+  /** Duralumin: flared tokens count as two copies of their metal. */
+  duralumin: boolean;
+  /** Convince: the next card acquired may go on top of the deck. */
+  convince: boolean;
+  /** Disciple: the once-per-turn "flare as any metal" has been used. */
+  discipleUsed: boolean;
+  /** Boxings bought this turn (Bodyguard). */
+  boxingsBought: number;
+  /** Bodyguard's extra boxing already granted this turn. */
+  bodyguardPaid: boolean;
+  /** Atium Duel: ids of the market cards revealed by ability 1. */
+  duelCardIds: number[];
+  /** Where the Item currently being played ends up. */
+  itemDest: "discard" | "top" | "elim";
+}
+
+export function freshWoaTurn(): WoaTurnState {
+  return {
+    coinshotSpent: 0,
+    eliminated: 0,
+    healed: 0,
+    oppLoss: 0,
+    savantDouble: false,
+    duralumin: false,
+    convince: false,
+    discipleUsed: false,
+    boxingsBought: 0,
+    bodyguardPaid: false,
+    duelCardIds: [],
+    itemDest: "discard",
+  };
+}
+
+export function cloneWoaTurn(s: WoaTurnState): WoaTurnState {
+  return { ...s, duelCardIds: [...s.duelCardIds] };
+}

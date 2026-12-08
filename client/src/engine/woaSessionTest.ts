@@ -1,0 +1,118 @@
+/** Drives GameSession as a human to check that Well of Ascension prompts
+ *  round-trip through the snapshot/replay prompt mechanism.
+ *  Run: npx tsx src/engine/woaSessionTest.ts */
+
+import { GameSession } from "./session";
+import { createCard, resetCardIds, type Action } from "./card";
+import { WOA_DECK } from "./data/woaDeck";
+
+let fails = 0;
+const check = (name: string, cond: boolean, detail = "") => {
+  if (!cond) { fails++; console.log(`FAIL ${name} ${detail}`); } else console.log(`ok   ${name}`);
+};
+
+type Prompt = { type: string; options: { index: number; name?: string }[]; context: string };
+type State = { availableActions: { index: number; type: string; cardId?: number }[]; prompt?: Prompt; phase: string };
+
+function newSession() {
+  resetCardIds();
+  const s = new GameSession({
+    players: [
+      { kind: "human", name: "Me", character: "Kelsier" },
+      { kind: "bot_twonky", name: "Bot", character: "Vin" },
+    ],
+    firstPlayer: 0, seed: 7, woa: true,
+  });
+  return s;
+}
+const me = (s: GameSession) => s.players[0];
+function give(s: GameSession, name: string) {
+  const c = createCard(WOA_DECK.find((d) => d.name === name)!);
+  me(s).deck.hand.push(c);
+  return c;
+}
+function state(s: GameSession): State { return s.getState(0) as unknown as State; }
+function play(s: GameSession, type: string, cardId?: number): State {
+  const a = state(s).availableActions.find((x) => x.type === type && (cardId === undefined || x.cardId === cardId));
+  if (!a) throw new Error(`no ${type} action`);
+  return s.playAction(0, a.index) as unknown as State;
+}
+const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p.type, v) as unknown as State;
+
+// Traverse: discard 2 cards one prompt at a time, then stop → +2 boxings
+{
+  const s = newSession();
+  const t = give(s, "Traverse") as Action;
+  me(s).metalAvailable[6] = 1;
+  const bx0 = me(s).curBoxings;
+  let st = play(s, "use_metal", t.id);
+  check("Traverse prompts for a discard", st.prompt?.type === "traverse_discard", JSON.stringify(st.prompt?.type));
+  st = respond(s, st.prompt!, 0);
+  check("Traverse asks again after first discard", st.prompt?.type === "traverse_discard");
+  st = respond(s, st.prompt!, 0);
+  st = respond(s, st.prompt!, -1);
+  check("Traverse resolved: +2 boxings", !st.prompt && me(s).curBoxings === bx0 + 2, `bx=${me(s).curBoxings}`);
+}
+
+// Coinshot amount prompt (Barrage) — choose 1 of 2
+{
+  const s = newSession();
+  const b = give(s, "Barrage") as Action;
+  me(s).metalAvailable[7] = 1; me(s).curBoxings = 2;
+  let st = play(s, "use_metal", b.id);
+  check("Barrage asks coinshot amount", st.prompt?.type === "coinshot");
+  st = respond(s, st.prompt!, 1);
+  check("Coinshot paid 1 → 3 damage", me(s).curDamage === 3 && me(s).curBoxings === 1);
+}
+
+// Item: Gold → choose prompt, money 3
+{
+  const s = newSession();
+  const g = give(s, "Gold");
+  const m0 = me(s).curMoney;
+  let st = play(s, "play_item", g.id);
+  check("Gold asks choose", st.prompt?.type === "choose");
+  st = respond(s, st.prompt!, 0);
+  check("Gold: +3 money, card discarded", me(s).curMoney === m0 + 3 && me(s).deck.discard.includes(g));
+}
+
+// Electrum: discard none, then order the top cards
+{
+  const s = newSession();
+  const e = give(s, "Electrum");
+  const top = me(s).deck.cards.slice(0, 5).map((c) => c.id);
+  let st = play(s, "play_item", e.id);
+  check("Electrum asks discard", st.prompt?.type === "electrum_discard");
+  st = respond(s, st.prompt!, -1);
+  let guard = 0;
+  while (st.prompt?.type === "electrum_order" && guard++ < 10) {
+    st = respond(s, st.prompt!, st.prompt!.options.length - 1); // pick last each time → reverses
+  }
+  const after = me(s).deck.cards.slice(0, top.length).map((c) => c.id);
+  check("Electrum reordered top cards", after.join() === [...top].reverse().join(), `${after} vs ${top}`);
+}
+
+// Supply Cache: yes/no prompt on self-elimination
+{
+  const s = newSession();
+  const c = give(s, "Supply Cache");
+  me(s).metalTokens[3] = 2; me(s).metalTokens[5] = 2;
+  let st = play(s, "play_item", c.id);
+  let guard = 0;
+  while (st.prompt && st.prompt.type === "refresh" && guard++ < 4) st = respond(s, st.prompt, st.prompt.options[0].index);
+  check("Supply Cache asks to eliminate itself", st.prompt?.type === "supply_cache_elim");
+  st = respond(s, st.prompt!, 1);
+  check("Supply Cache refreshed & eliminated",
+    me(s).metalTokens[3] === 0 && me(s).metalTokens[5] === 0 && s.game.market.discard.includes(c));
+}
+
+// Human end of turn resets per-turn expansion state (session path)
+{
+  const s = newSession();
+  me(s).woa.duralumin = true;
+  const st = play(s, "end_actions");
+  if (st.phase === "damage") s.assignDamage(0, -1);
+  check("human end of turn resets woa state", me(s).woa.duralumin === false);
+}
+
+console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

@@ -4,7 +4,7 @@
  */
 
 import { Player } from "./player";
-import { Card, Action, Ally, Funding } from "./card";
+import { Card, Action, Ally, Funding, Item } from "./card";
 import { PlayerDeck } from "./deck";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
@@ -158,6 +158,8 @@ export class SquashBot extends Player {
       case "use_atium": return this.scoreUseAtium(action, snap);
       case "buy_boxing": return this.scoreBuyBoxing(snap);
       case "use_boxing": return this.scoreUseBoxing(snap);
+      // Items are auto-played by Player.chooseAction before scoring runs.
+      case "play_item": return 100;
     }
   }
 
@@ -456,7 +458,9 @@ export class SquashBot extends Player {
     const card = action.card;
     const ab1Val = card instanceof Action
       ? estimateEffectValue(card.data[3], card.data[4], snap)
-      : (card instanceof Ally ? estimateEffectValue(card.data[3], card.data[4], snap) : 0);
+      : card instanceof Ally ? estimateEffectValue(card.data[3], card.data[4], snap)
+      : card instanceof Item ? estimateEffectValue(card.effect[0], card.effect[1], snap)
+      : 0;
 
     const eliminateBonus = 5 + Math.max(0, (snap.deckSize - 10) * 0.8);
     const costPenalty = card.cost * 0.5;

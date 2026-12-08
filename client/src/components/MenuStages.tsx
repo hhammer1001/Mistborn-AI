@@ -131,6 +131,14 @@ export function BotSetupView({ config, onBack, onQuickPlay, onStartCustom }: Bot
             />
             <span>Test deck</span>
           </label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={draft.woa}
+              onChange={(e) => setDraft({ ...draft, woa: e.target.checked })}
+            />
+            <span>Well of Ascension expansion</span>
+          </label>
           <button className="start-btn" onClick={() => onStartCustom(draft)}>Start Match</button>
         </div>
       </div>

@@ -6653,3 +6653,25 @@ h3 {
 }
 .mlog-filters .ms-multi-actions button:hover { color: var(--gold-bright); }
 .mlog-filters .ms-multi-actions .sep { color: var(--border-light); }
+
+/* Researcher / Tracker ongoing peeks (Well of Ascension) */
+.hand-peek {
+  margin-left: 12px;
+  font-size: 0.7rem;
+  font-weight: normal;
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text-dim);
+}
+.hand-peek strong {
+  color: var(--text);
+}
+
+/* Boxing symbol (distinct from the money coin) next to the Boxings label */
+.stat-label-icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  margin-right: 0.25em;
+}

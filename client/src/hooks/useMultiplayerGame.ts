@@ -68,6 +68,7 @@ export function useMultiplayerGame(
       players?: Array<{ name: string; character: string }>;
       firstPlayer?: 0 | 1;
       seed?: number;
+      woa?: boolean;
     } | undefined;
     if (!setup?.players || setup.players.length !== 2 || typeof setup.seed !== "number") return;
     resetCardIds();
@@ -78,6 +79,7 @@ export function useMultiplayerGame(
       ],
       firstPlayer: setup.firstPlayer ?? 0,
       seed: setup.seed,
+      woa: setup.woa ?? false,
     });
   }, [sessionId, isHost, gameRecord]);
 

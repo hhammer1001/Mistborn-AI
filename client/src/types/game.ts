@@ -1,7 +1,7 @@
 export interface CardData {
   id: number;
   name: string;
-  type: "action" | "ally" | "funding" | "card";
+  type: "action" | "ally" | "funding" | "item" | "card";
   cost: number;
   metal: number;
   metalName: string;
@@ -16,6 +16,14 @@ export interface CardData {
   abilitySlots?: ({ effect: string; amount: string } | null)[];
   activeAbility?: { effect: string; amount: string };
   burnAbility?: { effect: string; amount: string };
+  /** Metal the next Use Metal consumes (differs from `metal` for Well of
+   *  Ascension cards whose ability 2 prints another metal). */
+  nextMetal?: number;
+  /** Metal per ability slot (1-based order). */
+  slotMetals?: number[];
+  /** Printed rules text (expansion cards); preferred over synthesized text. */
+  text?: { label: string; text: string }[];
+  expansion?: "woa";
   // Ally-specific
   health?: number;
   defender?: boolean;
@@ -42,6 +50,10 @@ export interface MissionData {
 }
 
 export interface PlayerData {
+  /** Researcher (ongoing): top card of your own deck. Owner perspective only. */
+  peekDeckTop?: CardData;
+  /** Tracker (ongoing): top card of the Market deck. Owner perspective only. */
+  peekMarketTop?: CardData;
   name: string;
   character: string;
   turnOrder: number;

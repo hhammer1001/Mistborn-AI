@@ -21,6 +21,7 @@ const ICON_MAP: Record<string, { src: string; label: string }> = {
   Pc: { src: "draw_1",    label: "+Draw" },
   Pd: { src: "swords",    label: "+Damage" },
   Pm: { src: "coin",      label: "+Money" },
+  Bx: { src: "boxing",    label: "Boxing" },
 };
 
 /** Icons that have pre-baked number variants (e.g. swords_1.png, coin_2.png) */

@@ -42,6 +42,7 @@ export interface OppositeSideReplay {
   humanCharacter: string;
   botCharacter: string;
   botFirst: boolean;
+  woa: boolean;
 }
 
 /** A reactive entry is a defense (Sense / Cloud) that fires during the
@@ -360,6 +361,7 @@ export function useGame() {
       testDeck: boolean = false,
       humanIdentity: MatchIdentity = { profileId: "", userId: "", name: pName },
       seed?: number,
+      woa: boolean = false,
     ) => {
       setLoading(true);
       setError(null);
@@ -388,6 +390,7 @@ export function useGame() {
           ],
           firstPlayer: botFirst ? 1 : 0,
           testDeck,
+          woa,
           ...(seed !== undefined ? { seed } : {}),
         });
         sessionRef.current = session;
@@ -795,6 +798,7 @@ export function useGame() {
       botCharacter: session.players[0].character,
       // The original human was seat 0. Preserve who goes first after seats swap.
       botFirst: session.firstPlayer === 0,
+      woa: session.game.woa,
     };
   }, []);
 

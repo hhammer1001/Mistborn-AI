@@ -1,4 +1,13 @@
 import { useUIScale } from "../hooks/useUIScale";
+import { UprightSprite, RotatedSprite } from "./Card";
+import { getCardSprite } from "../data/cardSprites";
+import { WOA_DECK } from "../engine/data/woaDeck";
+
+// Well of Ascension: unique expansion cards, rendered through the same
+// sprite lookup the game board uses.
+const WOA_NAMES = [...new Set(WOA_DECK.map((d) => d.name))];
+const WOA_ALLY_NAMES = WOA_NAMES.filter((n) => WOA_DECK.find((d) => d.name === n)?.cardType === 3);
+const WOA_OTHER_NAMES = WOA_NAMES.filter((n) => !WOA_ALLY_NAMES.includes(n));
 
 const P = "/cards/httpssteamusercontentaakamaihdnetugc";
 
@@ -394,6 +403,35 @@ export function CardGallery({ onBack }: { onBack: () => void }) {
           )}
         </section>
       ))}
+
+      {/* Well of Ascension expansion */}
+      <section className="gallery-section">
+        <h2>Well of Ascension</h2>
+        <h3>Allies</h3>
+        <div className="gallery-grid">
+          {WOA_ALLY_NAMES.map((n) => {
+            const sprite = getCardSprite(n);
+            return sprite && (
+              <div key={n} className="gallery-item">
+                <RotatedSprite sprite={sprite} width={190 * scale} />
+                <span className="gallery-label">{n}</span>
+              </div>
+            );
+          })}
+        </div>
+        <h3>Actions &amp; Metals</h3>
+        <div className="gallery-grid">
+          {WOA_OTHER_NAMES.map((n) => {
+            const sprite = getCardSprite(n);
+            return sprite && (
+              <div key={n} className="gallery-item">
+                <UprightSprite sprite={sprite} width={140 * scale} />
+                <span className="gallery-label">{n}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Starter Decks */}
       <section className="gallery-section">

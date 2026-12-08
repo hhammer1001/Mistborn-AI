@@ -16,6 +16,12 @@ export type PlayerFactory = (
 export class Game {
   victoryType = "";
   testDeck: boolean;
+  /** Well of Ascension expansion cards are shuffled into the market. */
+  woa: boolean;
+  /** Set by GameSession on its live game: human defenders may be prompted
+   *  off-turn (forced flare / discard). Clones used for bot lookahead leave
+   *  it unset so simulated defenders fall back to the heuristic. */
+  offTurnPrompts = false;
   market: Market;
   metalCodes = [...METAL_NAMES];
   numPlayers: number;
@@ -87,6 +93,8 @@ export class Game {
      *  going-second HP compensation. Self-play / benches default to 0
      *  (seat 0 first); GameSession passes through the user's choice. */
     firstPlayer?: number;
+    /** Include the Well of Ascension expansion cards in the market. */
+    woa?: boolean;
   } = {}) {
     const {
       names = ["Player 1", "Player 2"],
@@ -96,6 +104,7 @@ export class Game {
       testDeck = false,
       seed,
       firstPlayer = 0,
+      woa = false,
     } = opts;
 
     this.seed = seed ?? randomSeed();
@@ -108,7 +117,8 @@ export class Game {
 
     this.numPlayers = numPlayers;
     this.testDeck = testDeck;
-    this.market = new Market(testDeck, marketRng, this.gameRng);
+    this.woa = woa;
+    this.market = new Market(testDeck, marketRng, this.gameRng, woa);
     this.characters = [...chars];
 
     // Pick 3 missions. In test-deck mode, restrict to the 3 missions whose
@@ -267,6 +277,7 @@ export class Game {
       winner: this.winner?.name ?? null,
       victoryType: this.victoryType || null,
       metalCodes: this.metalCodes,
+      woa: this.woa,
       market: {
         hand: this.market.hand.map((c) => c.toJSON()),
         deckSize: this.market.cards.length,
@@ -291,6 +302,7 @@ export class Game {
     const g = Object.create(Game.prototype) as Game;
     g.victoryType = this.victoryType;
     g.testDeck = this.testDeck;
+    g.woa = this.woa;
     g.metalCodes = [...this.metalCodes];
     g.numPlayers = this.numPlayers;
     g.turncount = this.turncount;

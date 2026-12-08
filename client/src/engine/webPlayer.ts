@@ -284,6 +284,84 @@ export class WebPlayer extends Player {
   override cloudP(_card: Action): boolean {
     return false; // Handled by cloud_defense phase after bot turn
   }
+
+  // ── Well of Ascension prompts ──
+  // Queue-based so an effect that asks the same question repeatedly within
+  // one action (Traverse discards, Electrum ordering, Aluminum flares)
+  // replays every earlier answer before asking the next one.
+
+  override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
+    if (cards.length === 0) return -1;
+    const resp = this._getQueueResponse(kind);
+    if (resp !== undefined) return Number(resp);
+    const options: PromptOption[] = cards.map((c, i) => ({
+      index: i, name: c.name, cost: c.cost, cardId: c.id, source: "choice", card: c.toJSON(),
+    }));
+    if (optional) options.push({ index: -1, name: "Skip", source: "skip" });
+    throw new PromptNeeded(kind, options, context);
+  }
+
+  override amountIn(kind: string, max: number, context: string): number {
+    const resp = this._getQueueResponse(kind);
+    if (resp !== undefined) return Number(resp);
+    const options: PromptOption[] = [];
+    for (let n = max; n >= 0; n--) options.push({ index: n, name: String(n) });
+    throw new PromptNeeded(kind, options, context);
+  }
+
+  override metalPickIn(kind: string, metals: number[], context: string, optional: boolean): number {
+    if (metals.length === 0) return -1;
+    const resp = this._getQueueResponse(kind);
+    if (resp !== undefined) return Number(resp);
+    const options: PromptOption[] = metals.map((m) => ({ index: m, metal: this.game.metalCodes[m] }));
+    if (optional) options.push({ index: -1, name: "Skip", source: "skip" });
+    throw new PromptNeeded(kind, options, context);
+  }
+
+  override confirmIn(kind: string, context: string): boolean {
+    const resp = this._getQueueResponse(kind);
+    if (resp !== undefined) return Number(resp) === 1;
+    throw new PromptNeeded(kind, [{ index: 1, name: "Yes" }, { index: 0, name: "No" }], context);
+  }
+
+  /** Off-turn prompts only on the session's live game, never inside a bot's
+   *  lookahead simulation (the attacker sets _simulating). */
+  private _offTurnPromptsAllowed(): boolean {
+    return this.game.offTurnPrompts &&
+      !this.game.players.some((p) => (p as { _simulating?: boolean })._simulating);
+  }
+
+  override flareOrDiscardIn(metals: number[], context: string): number {
+    if (metals.length === 0) return -1; // nothing to flare — must discard
+    if (!this._offTurnPromptsAllowed()) return super.flareOrDiscardIn(metals, context);
+    const resp = this._getQueueResponse("forced_flare");
+    if (resp !== undefined) return Number(resp);
+    const options: PromptOption[] = metals.map((m) => ({ index: m, metal: this.game.metalCodes[m] }));
+    options.push({ index: -1, name: "Discard a card instead" });
+    throw new PromptNeeded("forced_flare", options, context, this.turnOrder);
+  }
+
+  override forcedDiscardIn(context: string): number {
+    const hand = this.deck.hand;
+    if (hand.length <= 1) return hand.length - 1;
+    if (!this._offTurnPromptsAllowed()) return super.forcedDiscardIn(context);
+    const resp = this._getQueueResponse("forced_discard");
+    if (resp !== undefined) return Number(resp);
+    const options: PromptOption[] = hand.map((c, i) => ({
+      index: i, name: c.name, cardId: c.id, source: "hand", card: c.toJSON(),
+    }));
+    throw new PromptNeeded("forced_discard", options, context, this.turnOrder);
+  }
+
+  override noticeIn(kind: string, context: string, cards: Card[] = []): void {
+    const resp = this._getQueueResponse(kind);
+    if (resp !== undefined) return;
+    const options: PromptOption[] = cards.map((c, i) => ({
+      index: i + 1, name: c.name, cardId: c.id, source: "info", card: c.toJSON(),
+    }));
+    options.push({ index: 0, name: "OK" });
+    throw new PromptNeeded(kind, options, context);
+  }
 }
 
 /** Factory function matching PlayerFactory signature */

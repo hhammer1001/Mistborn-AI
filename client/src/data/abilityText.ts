@@ -16,6 +16,16 @@ const EFFECT_NAMES: Record<string, string> = {
   Pd: "+1 Perm Damage",
   Pm: "+1 Perm Money",
   Bx: "Boxings",
+  // Well of Ascension choose-options
+  stealBx: "Take a boxing from each opponent",
+  discardDraw: "Discard then draw",
+  forceFlareOrDiscard: "Opponents flare a metal or discard a card",
+  drawPerOppLoss: "Draw per opponent discard/flare this turn",
+  peekDeck: "Look through your deck",
+  topdeckSelf: "Put this card on top of your deck",
+  duralumin: "Flared tokens count double this turn",
+  elimToMarketTop: "Put an eliminated card on top of the Market deck",
+  forceCopperOrDiscard: "Opponents flare Copper or discard a card",
 };
 
 /** Full-text descriptions for special abilities, keyed by code */
@@ -50,6 +60,13 @@ function effectName(code: string): string {
   return EFFECT_NAMES[code] ?? code;
 }
 
+/** Short label for one effect+amount pair, e.g. a "choose" option button:
+ *  "Money 3", "Discard then draw 2", "Look through your deck". */
+export function effectLabel(effect: string, amount: string): string {
+  const name = effectName(effect);
+  return amount && amount !== "0" ? `${name} ${amount}` : name;
+}
+
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -61,7 +78,7 @@ function parseCompound(effect: string, amount: string): string {
     const parts = inner.split("/");
     const choices: string[] = [];
     for (let i = 0; i < parts.length; i += 2) {
-      choices.push(`${effectName(parts[i])} ${parts[i + 1]}`);
+      choices.push(effectLabel(parts[i], parts[i + 1]));
     }
     return `Choose: ${choices.join(" or ")}`;
   }
@@ -150,6 +167,7 @@ export interface AbilityLine {
 }
 
 export function describeCard(card: {
+  text?: { label: string; text: string }[];
   name: string;
   type: string;
   cost: number;
@@ -161,6 +179,9 @@ export function describeCard(card: {
   activeAbility?: { effect: string; amount: string };
   burnAbility?: { effect: string; amount: string };
 }): AbilityLine[] {
+  // Expansion cards carry their printed text — use it verbatim.
+  if (card.text && card.text.length > 0) return card.text.map((l) => ({ ...l }));
+
   const lines: AbilityLine[] = [];
   const metal = card.metalName ? capitalize(card.metalName) : "";
 

@@ -182,6 +182,8 @@ export async function saveMatchRecord(args: SaveMatchArgs): Promise<boolean> {
     forfeiter,
     missionNames,
     testDeck,
+    // Well of Ascension in the market — replays must rebuild the same deck.
+    woa: game.woa,
     seed: game.seed,
     actionLog: session.getActionLog(),
     schemaVersion: 2,

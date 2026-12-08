@@ -692,6 +692,29 @@ export function estimateEffectValue(
       case "discardDraw": total += a * RV.discardDraw; break;
       case "seek": total += Math.abs(a) * 0.8; break;
       case "choose": total += estimateChooseValue(amounts[i], snap); break;
+      // ── Well of Ascension (rough, untuned estimates) ──
+      case "coinshot": total += Math.min(a, snap.curBoxings) * 3 * damageWeight(snap); break;
+      case "coinshotBonus": total += a * damageWeight(snap); break;
+      case "discardForBx": total += RV.Bx; break;
+      case "bxDraw": total += Math.min(2, snap.curBoxings) * drawWeight(snap); break;
+      case "useOppCard": total += moneyWeight(snap) * 1.5; break;
+      case "convince": total += 0.5; break;
+      case "atiumDuel": total += 3 * moneyWeight(snap) * 1.2; break;
+      case "atiumDuelAgain": total += 3 * moneyWeight(snap); break;
+      case "useAnyAlly": case "marketAlly": case "elimTopCost": total += 2 * moneyWeight(snap); break;
+      case "searchElim": total += eliminateWeight(snap); break;
+      case "perBurning": total += a * 2 * damageWeight(snap); break;
+      case "flareAll": case "forceFlareOrDiscard": case "forceCopperOrDiscard": total += 1; break;
+      case "healToDmg": total += 2 * damageWeight(snap); break;
+      case "elimToMi": total += 1.5 * missionWeight(snap); break;
+      case "drawPerOppLoss": total += drawWeight(snap); break;
+      case "savantDouble": total += 0.5; break;
+      case "savantMarket": total += 2 * moneyWeight(snap); break;
+      case "stealBx": total += a * RV.Bx * 1.5; break;
+      case "refreshForce": total += RV.R + 0.5; break;
+      case "searchAlly": total += 2; break;
+      case "electrum": case "duralumin": total += 1; break;
+      case "aluminum": total += 2 * eliminateWeight(snap); break;
       default:
         if (e.startsWith("special")) {
           total += estimateSpecialValue(e, snap);

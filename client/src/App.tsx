@@ -37,7 +37,7 @@ import { LandsSession } from "./lands/engine/session";
 import type { LandsBotKind } from "./lands/hooks/useLandsGame";
 import { BOT_TYPES, CHARACTERS, RANDOM_ANY, RANDOM_NEW } from "./data/ministrySigils";
 import { EXPANSION_CHARACTERS } from "./engine/types";
-import type { BotSetupConfig } from "./hooks/useMinistryPrefs";
+import { loadBotConfig, type BotSetupConfig } from "./hooks/useMinistryPrefs";
 import type { GameState } from "./types/game";
 import { randomSeed } from "./engine/rng";
 
@@ -203,7 +203,7 @@ function App() {
       cfg.firstPlayer === "bot" ? true :
       cfg.firstPlayer === "you" ? false :
       Math.random() < 0.5;  // "random"
-    botGame.createGame(displayName, myChar, cfg.botType, oppChar, botFirst, cfg.testDeck, humanIdentity, seed);
+    botGame.createGame(displayName, myChar, cfg.botType, oppChar, botFirst, cfg.testDeck, humanIdentity, seed, cfg.woa);
     setMode("bot_game");
   };
 
@@ -222,6 +222,8 @@ function App() {
         botType,
         firstPlayer: params.meFirst ? "you" : "bot",
         testDeck: false,
+        // Same market as the recorded match (pre-expansion records → off).
+        woa: params.woa,
       },
       displayName,
       params.seed,
@@ -239,6 +241,8 @@ function App() {
 
       const hostChar  = resolveChar(lobby.room.hostCharacter);
       const guestChar = resolveChar(lobby.room.guestCharacter);
+      // Online matches use the host's saved expansion setting.
+      const woa = loadBotConfig().woa;
 
       const session = new GameSession({
         players: [
@@ -246,6 +250,7 @@ function App() {
           { kind: "human", name: lobby.room.guestName, character: guestChar },
         ],
         firstPlayer,
+        woa,
       });
 
       const gameId = instantId();
@@ -262,6 +267,7 @@ function App() {
             ],
             firstPlayer,
             seed: session.game.seed,
+            woa,
           },
           p0Id: lobby.room.hostId,
           p1Id: lobby.room.guestId,
@@ -290,6 +296,7 @@ function App() {
     if (!room) return;
     try {
       const swappedFirstPlayer: 0 | 1 = firstPlayer === 0 ? 1 : 0;
+      const woa = loadBotConfig().woa;
       const session = new GameSession({
         players: [
           { kind: "human", name: players[1].name, character: players[1].character },
@@ -297,6 +304,7 @@ function App() {
         ],
         firstPlayer: swappedFirstPlayer,
         seed: randomSeed(),
+        woa,
       });
       const gameId = instantId();
       await db.transact(
@@ -310,6 +318,7 @@ function App() {
             ],
             firstPlayer: swappedFirstPlayer,
             seed: session.game.seed,
+            woa,
           },
           p0Id: room.guestId,
           p1Id: room.hostId,
@@ -440,6 +449,7 @@ function App() {
             botType: replay.botType as BotSetupConfig["botType"],
             firstPlayer: replay.botFirst ? "bot" : "you",
             testDeck: false,
+            woa: replay.woa,
           }, displayName, replay.seed);
         }}
         onMainMenu={() => {

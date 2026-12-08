@@ -18,6 +18,8 @@ interface MatchRow {
   forfeiter?: number;
   missionNames?: string[];
   testDeck?: boolean;
+  /** Absent on matches recorded before the expansion existed. */
+  woa?: boolean;
 }
 
 interface PlayerRow {

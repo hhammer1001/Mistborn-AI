@@ -15,13 +15,17 @@ export class PromptNeeded extends Error {
   promptType: string;
   options: PromptOption[];
   context: string;
+  /** Seat that must answer, when it isn't the player whose action is
+   *  resolving — e.g. an opponent's forced flare-or-discard. */
+  playerIndex?: number;
 
-  constructor(promptType: string, options: PromptOption[], context = "") {
+  constructor(promptType: string, options: PromptOption[], context = "", playerIndex?: number) {
     super(`Prompt needed: ${promptType}`);
     this.name = "PromptNeeded";
     this.promptType = promptType;
     this.options = options;
     this.context = context;
+    this.playerIndex = playerIndex;
   }
 
   toJSON() {

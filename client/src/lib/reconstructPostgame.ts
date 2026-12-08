@@ -18,6 +18,8 @@ export interface MatchRow {
   victoryType?: string;
   missionNames?: string[];
   testDeck?: boolean;
+  /** Well of Ascension in the market. Absent on pre-expansion records. */
+  woa?: boolean;
   seed?: number;
   schemaVersion?: number;
   missionState?: MissionData[];

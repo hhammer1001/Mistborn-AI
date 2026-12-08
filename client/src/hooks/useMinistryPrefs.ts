@@ -17,6 +17,8 @@ export interface BotSetupConfig {
   botType: BotType;
   firstPlayer: FirstPlayerChoice;
   testDeck: boolean;
+  /** Shuffle the Well of Ascension expansion into the market. */
+  woa: boolean;
 }
 
 export const DEFAULT_BOT_CONFIG: BotSetupConfig = {
@@ -25,6 +27,7 @@ export const DEFAULT_BOT_CONFIG: BotSetupConfig = {
   botType: "hulk",
   firstPlayer: "random",
   testDeck: false,
+  woa: true,
 };
 
 export type LogMode = "all" | "bot" | "human";
@@ -71,12 +74,16 @@ function migrateBotConfig(c: BotSetupConfig & { youFirst?: boolean }): BotSetupC
   return { ...c, firstPlayer: c.youFirst ? "you" : "bot" };
 }
 
+/** The saved bot-setup config (defaults filled in). Also used outside React
+ *  — e.g. starting an online match reads the host's expansion setting. */
+export function loadBotConfig(): BotSetupConfig {
+  return migrateBotConfig(readJSON<BotSetupConfig>(KEY_BOT_CFG, DEFAULT_BOT_CONFIG));
+}
+
 export function useMinistryPrefs() {
   const [sigil, setSigilState]   = useState<string>(() => localStorage.getItem(KEY_SIGIL)  ?? "steel");
   const [flared, setFlaredState] = useState<boolean>(() => localStorage.getItem(KEY_FLARED) === "true");
-  const [botConfig, setBotConfigState] = useState<BotSetupConfig>(() =>
-    migrateBotConfig(readJSON<BotSetupConfig>(KEY_BOT_CFG, DEFAULT_BOT_CONFIG)),
-  );
+  const [botConfig, setBotConfigState] = useState<BotSetupConfig>(loadBotConfig);
   const [filter, setFilterState] = useState<LogFilter>(() =>
     readJSON<LogFilter>(KEY_FILTER, DEFAULT_FILTER),
   );
@@ -136,7 +143,7 @@ export function useMinistryPrefs() {
     const onStorage = (ev: StorageEvent) => {
       if (ev.key === KEY_SIGIL && ev.newValue)  setSigilState(ev.newValue);
       if (ev.key === KEY_FLARED)                setFlaredState(ev.newValue === "true");
-      if (ev.key === KEY_BOT_CFG && ev.newValue) setBotConfigState(migrateBotConfig(readJSON<BotSetupConfig>(KEY_BOT_CFG, DEFAULT_BOT_CONFIG)));
+      if (ev.key === KEY_BOT_CFG && ev.newValue) setBotConfigState(loadBotConfig());
       if (ev.key === KEY_FILTER && ev.newValue)  setFilterState(readJSON<LogFilter>(KEY_FILTER, DEFAULT_FILTER));
       if (ev.key === KEY_LOG_VISIBLE && ev.newValue) setLogVisibleState(readJSON<LogFilterKey[]>(KEY_LOG_VISIBLE, DEFAULT_LOG_VISIBLE));
       if (ev.key === KEY_LANDS_UNLOCKED) setLandsUnlockedState(ev.newValue === "true");

@@ -76,6 +76,7 @@ const _schema = i.schema({
       forfeiter: i.number(),
       missionNames: i.any(),
       testDeck: i.boolean(),
+      woa: i.boolean().optional(),
       // Replay payload — root seed (every RNG stream derives from this) plus
       // the structured action log captured by GameSession. schemaVersion lets
       // future shape changes coexist with older recorded matches.

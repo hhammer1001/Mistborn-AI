@@ -118,6 +118,38 @@ const SPRITES: Record<string, CardSprite> = {
   "Funding":         { sheet: TRAIN_SHEET, col: 4, row: 0 },
 };
 
+// ── Well of Ascension expansion: one image per card (768×1073). Allies are
+// stored rotated 90° CW like the base crew sheet. Art-only crops live in
+// /cards/woa/art/<slug>.jpg (see woaArt). ──
+
+const WOA_ACTIONS = [
+  "Traverse", "Pinpoint", "Convince", "Atium Duel", "Barrage", "Intrude", "Snatch",
+  "Incite Anarchy", "Targeted Silence", "Covert Soothe", "Scheme", "Pewter Drag", "Lead",
+  "Reinforced Shot", "Without a Trace", "Research", "Terrify",
+  "Electrum", "Gold", "Aluminum", "Supply Cache", "Atium Bead", "Duralumin",
+];
+const WOA_ALLIES = [
+  "Hostage", "Researcher", "Tracker", "Disciple", "King", "Bodyguard", "Senator", "Koloss", "Revolutionary",
+];
+
+function woaSlug(name: string): string {
+  return name.toLowerCase().replace(/ /g, "-");
+}
+
+function woaSheet(name: string): Sheet {
+  return { src: `/cards/woa/${woaSlug(name)}.jpg`, cols: 1, rows: 1, w: 768, h: 1073 };
+}
+
+for (const n of WOA_ACTIONS) SPRITES[n] = { sheet: woaSheet(n), col: 0, row: 0 };
+for (const n of WOA_ALLIES) SPRITES[n] = { sheet: woaSheet(n), col: 0, row: 0, rotated: true };
+
+/** Art-only crop for an expansion card, if one exists. */
+export function woaArt(name: string): string | undefined {
+  return WOA_ACTIONS.includes(name) || WOA_ALLIES.includes(name)
+    ? `/cards/woa/art/${woaSlug(name)}.jpg`
+    : undefined;
+}
+
 export function getCardSprite(name: string): CardSprite | undefined {
   return SPRITES[name];
 }

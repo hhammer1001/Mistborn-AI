@@ -1,11 +1,7 @@
 import type { GamePrompt, GameState, PromptOption, CardData } from "../types/game";
 import { Card } from "./Card";
+import { effectLabel } from "../data/abilityText";
 
-const EFFECT_NAMES: Record<string, string> = {
-  D: "Damage", M: "Money", H: "Heal", C: "Draw", E: "Eliminate",
-  A: "Atium", T: "Train", K: "Kill Ally", R: "Refresh", B: "+Burn",
-  Mi: "Mission", Pc: "+Draw", Pd: "+Dmg", Pm: "+Money",
-};
 
 const METAL_DISPLAY: Record<string, string> = {
   pewter: "Pewter", tin: "Tin", bronze: "Bronze", copper: "Copper",
@@ -15,9 +11,8 @@ const METAL_DISPLAY: Record<string, string> = {
 function optionLabel(opt: PromptOption): string {
   if (opt.source === "skip") return "Skip";
   if (opt.metal) return METAL_DISPLAY[opt.metal as string] ?? String(opt.metal);
-  if (opt.effect && opt.amount) {
-    const name = EFFECT_NAMES[opt.effect as string] ?? String(opt.effect);
-    return `${name} ${opt.amount}`;
+  if (opt.effect && opt.amount !== undefined) {
+    return effectLabel(String(opt.effect), String(opt.amount));
   }
   if (opt.name) {
     const source = opt.source && opt.source !== "skip" ? ` (${opt.source})` : "";
@@ -119,7 +114,7 @@ export function PromptDialog({ prompt, gameState, onRespond }: Props) {
                     baseWidth={130}
                     onClick={() => onRespond(prompt.type, opt.index)}
                   />
-                  {opt.source && opt.source !== "hand" && opt.source !== "market" && (
+                  {opt.source && !["hand", "market", "choice", "info"].includes(opt.source as string) && (
                     <div className="prompt-card-source">{opt.source}</div>
                   )}
                 </div>

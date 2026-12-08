@@ -1,5 +1,6 @@
-import { Card, Action, Ally, Funding } from "./card";
-import { PlayerDeck } from "./deck";
+import { Card, Action, Ally, Funding, Item } from "./card";
+import { freshWoaTurn, cloneWoaTurn, type WoaTurnState } from "./woaState";
+import { PlayerDeck, shuffle } from "./deck";
 import type { Mission } from "./mission";
 import type { Game } from "./game";
 import { CHARACTER_DEFS } from "./data/characters";
@@ -75,6 +76,7 @@ export function copyPlayerState(dest: Player, src: Player, cardMap: Map<number, 
   dest.ability1metal = src.ability1metal;
   dest.ability1effect = src.ability1effect;
   dest.ability1amount = src.ability1amount;
+  dest.woa = cloneWoaTurn(src.woa);
 
   // Allies are always-in-play — not in any deck collection, so clone fresh
   // and add to the cardMap for cross-reference lookups.
@@ -128,6 +130,8 @@ export class Player {
   ability1amount: string;
   ability3effect: string;
   ability3amount: string;
+  /** Well of Ascension per-turn bookkeeping. See woaState.ts. */
+  woa: WoaTurnState = freshWoaTurn();
 
   // Effect dispatch table
   private missionFuncs: Record<string, (amount: number) => void>;
@@ -190,6 +194,44 @@ export class Player {
       special15: () => this.special15(),
       special16: () => this.special16(),
       special17: () => this.special17(),
+      // ── Well of Ascension ──
+      coinshot: (n) => this.coinshot(n),
+      coinshotBonus: (n) => this.damage(n * this.woa.coinshotSpent),
+      discardForBx: () => this.discardForBx(),
+      bxDraw: (n) => this.bxDraw(n),
+      revealFunding: () => this.revealFunding(),
+      useOppCard: () => this.useOppCard(),
+      convince: () => { this.woa.convince = true; },
+      atiumDuel: () => this.atiumDuel(),
+      atiumDuelAgain: () => this.atiumDuelAgain(),
+      useAnyAlly: () => this.useAnyAlly(),
+      marketAlly: () => this.marketAlly(),
+      elimTopCost: (n) => this.elimTopCost(n),
+      searchElim: () => this.searchElim(),
+      perBurning: (n) => this.damage(n * this.burningCount()),
+      flareAll: () => this.flareAll(),
+      healToDmg: () => this.damage(this.woa.healed),
+      elimToMi: (n) => this.mission(n * this.woa.eliminated),
+      forceFlareOrDiscard: () => this.forceFlareOrDiscard(),
+      drawPerOppLoss: () => this.draw(this.woa.oppLoss),
+      savantDouble: () => { this.woa.savantDouble = true; },
+      savantMarket: () => this.savantMarket(),
+      stealBx: (n) => this.stealBx(n),
+      refreshForce: () => this.refreshForce(),
+      exchangeTop: () => this.exchangeTop(),
+      exchangeElim: () => this.exchangeElim(),
+      searchAlly: () => this.searchAlly(),
+      elimToMarketTop: () => this.elimToMarketTop(),
+      forceCopperOrDiscard: () => this.forceCopperOrDiscard(),
+      peekDeck: () => this.peekDeck(),
+      electrum: () => this.electrum(),
+      aluminum: () => this.aluminum(),
+      topdeckSelf: () => { this.woa.itemDest = "top"; },
+      duralumin: () => { this.woa.duralumin = true; },
+      elimSelfOptional: () => {
+        if (this._itemFromHand && this.confirmIn("supply_cache_elim", "Eliminate Supply Cache?")) this.woa.itemDest = "elim";
+      },
+      elimSelf: () => { this.woa.itemDest = "elim"; },
     };
   }
 
@@ -234,7 +276,7 @@ export class Player {
   takeActions(game: Game) {
     for (;;) {
       const actions = this.availableActions(game);
-      const action = this.selectAction(actions, game);
+      const action = this.chooseAction(actions, game);
       this.performAction(action, game);
       // Drain any K-effect kills enqueued during this action's resolve
       // chain (mission rewards, Assassinate/Coinshot ability 2, Maelstrom).
@@ -248,6 +290,16 @@ export class Player {
   selectAction(_actions: GameActionInternal[], _game: Game): GameActionInternal {
     // Base Player uses console (overridden by bots and WebPlayer)
     throw new Error("selectAction not implemented for base Player");
+  }
+
+  /** Entry point the turn loops (takeActions, session bot step) use instead
+   *  of calling selectAction directly. Bots' selectAction predates Item
+   *  cards and never picks play_item, so bots play any Item in hand first;
+   *  everything else is the bot's own choice. */
+  chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    const item = actions.find((a) => a.type === "play_item");
+    if (item) return item;
+    return this.selectAction(actions, game);
   }
 
   assignDamage(game: Game) {
@@ -286,6 +338,7 @@ export class Player {
   damage(amount: number) { this.curDamage += amount; }
   money(amount: number) { this.curMoney += amount; }
   heal(amount: number) {
+    if (amount > 0) this.woa.healed += amount;
     this.curHealth += amount;
     if (this.curHealth > 40) this.curHealth = 40;
   }
@@ -333,27 +386,134 @@ export class Player {
   confrontationIn(_choices: Action[]): number { return -1; }
   informantIn(_card: Card): boolean { return false; }
   keeperIn(_choices: Card[]): number { return -1; }
-  chooseIn(_options: string[]): number { return 0; }
+  chooseIn(options: string[]): number {
+    // Duralumin: bots take the double-flare option rather than top-decking
+    // the card forever. (options alternate effect/amount.)
+    const dura = options.indexOf("duralumin");
+    return dura >= 0 ? dura / 2 : 0;
+  }
   refreshIn(): number { return 0; }
   pushIn(): number { return -1; }
   riotIn(_riotable: Ally[]): Ally { return _riotable[0]; }
   seekIn(_twice: boolean, _seeker: boolean, _choices: Action[]): [number, number] { return [-1, -1]; }
   cloudP(_card: Action): boolean { return false; }
 
+  // ── Well of Ascension decisions ──
+  // Defaults are the bot behaviour (simple heuristics, not tuned); WebPlayer
+  // overrides each one with a prompt. `kind` doubles as the prompt type.
+
+  /** Pick one of `cards` (index) or -1 to decline (only when `optional`). */
+  pickCardIn(kind: string, cards: Card[], _context: string, optional: boolean): number {
+    if (cards.length === 0) return -1;
+    switch (kind) {
+      // Gains / uses: take the most expensive option.
+      case "use_any_ally":
+      case "market_ally":
+      case "elim_top_cost":
+      case "search_ally": {
+        let best = 0;
+        for (let i = 1; i < cards.length; i++) if (cards[i].cost > cards[best].cost) best = i;
+        return best;
+      }
+      default:
+        // Discards / exchanges / self-eliminations / reorders: decline when
+        // allowed, otherwise keep the existing order.
+        return optional ? -1 : 0;
+    }
+  }
+
+  /** Choose how many (0..max) — Coinshot boxings, Traverse boxings. */
+  amountIn(_kind: string, max: number, _context: string): number { return max; }
+
+  /** Pick a metal index from `metals`, or -1 to stop (when `optional`). */
+  metalPickIn(kind: string, metals: number[], _context: string, optional: boolean): number {
+    if (metals.length === 0) return -1;
+    if (kind === "aluminum") {
+      // Flare one spare token for 2 eliminations, then stop.
+      return this.woa.eliminated === 0 ? metals[metals.length - 1] : -1;
+    }
+    if (kind === "flare_all") {
+      // Prefer a metal the opponent still has unused, so it actually bites.
+      const opp = this.opponent();
+      return metals.find((m) => opp.metalTokens[m] === 0) ?? metals[0];
+    }
+    if (kind === "disciple") return -1;
+    return optional ? -1 : metals[0];
+  }
+
+  /** Yes/no decision. */
+  confirmIn(kind: string, _context: string): boolean {
+    return kind === "convince";
+  }
+
+  /** Purely informational message for the player (WebPlayer shows it). */
+  noticeIn(_kind: string, _context: string, _cards: Card[] = []): void { /* bots ignore */ }
+
+  /** Off-turn: an opponent forces this player to flare a metal (from
+   *  `metals`, all currently unused) or discard a card. Returns the metal to
+   *  flare, or -1 to discard instead. Humans use the same heuristic — the
+   *  session has no off-turn prompt for this yet. */
+  flareOrDiscardIn(metals: number[], _context: string): number {
+    if (metals.length === 0) return -1;
+    // Give up the metal least represented in next turn's hand.
+    let best = metals[0];
+    let bestCount = Infinity;
+    for (const m of metals) {
+      const count = this.deck.hand.filter(
+        (c) => c instanceof Action && (c.metal === m || Math.floor(c.metal / 2) * 2 === Math.floor(m / 2) * 2),
+      ).length;
+      if (count < bestCount) { best = m; bestCount = count; }
+    }
+    return best;
+  }
+
+  /** Off-turn forced discard: the card this player gives up (index into hand). */
+  forcedDiscardIn(_context: string): number {
+    const hand = this.deck.hand;
+    if (hand.length === 0) return -1;
+    let best = 0;
+    const score = (c: Card) => (c instanceof Ally ? 100 : 0) + c.cost;
+    for (let i = 1; i < hand.length; i++) if (score(hand[i]) < score(hand[best])) best = i;
+    return best;
+  }
+
   // ── Sense check ──
 
+  /** True if `card` can be spent right now as an off-turn sense block. The
+   *  single gate for every sense check (engine + session) so React cards
+   *  (Intrude: needs an unused Tin token to flare) stay consistent. */
+  isSenseCard(card: Card): card is Action {
+    if (!(card instanceof Action) || card.data[9] !== "sense") return false;
+    const react = card.def.reactFlare;
+    return react === undefined || this.metalTokens[react] === 0;
+  }
+
+  senseCards(): Action[] {
+    return this.deck.hand.filter((c): c is Action => this.isSenseCard(c));
+  }
+
   senseCheck(): number {
-    for (const card of this.deck.hand) {
-      if (card instanceof Action && card.data[9] === "sense") {
-        if (this.senseCheckIn(card)) {
-          const idx = this.deck.hand.indexOf(card);
-          if (idx !== -1) this.deck.hand.splice(idx, 1);
-          this.deck.discard.push(card);
-          return parseInt(card.data[10], 10);
-        }
+    for (const card of this.senseCards()) {
+      if (this.senseCheckIn(card)) {
+        const idx = this.deck.hand.indexOf(card);
+        if (idx !== -1) this.deck.hand.splice(idx, 1);
+        this.deck.discard.push(card);
+        this.onReactUsed(card);
+        return parseInt(card.data[10], 10);
       }
     }
     return 0;
+  }
+
+  /** React side effects (Intrude): flare the printed metal off-turn (spent
+   *  until refreshed) and draw. The draw is deferred like an end-of-turn
+   *  draw so allies/funding wait for the owner's next turn. */
+  onReactUsed(card: Action) {
+    const m = card.def.reactFlare;
+    if (m === undefined) return;
+    if (this.metalTokens[m] === 0) this.metalTokens[m] = 2;
+    const n = card.def.reactDraw ?? 0;
+    if (n > 0) this.deck.draw(n, this, { deferred: true });
   }
 
   // ── Complex abilities ──
@@ -428,6 +588,7 @@ export class Player {
       // actions, which made bot eliminatedCounts read 0 forever.
       this.eliminatedCardNames.push(removed.name);
       this.game.market.discard.push(removed);
+      this.woa.eliminated += 1;
     }
   }
 
@@ -498,6 +659,7 @@ export class Player {
   }
 
   riot(_amount: number) {
+    if (this.allyAbilitiesBlocked()) return;
     const riotable: Ally[] = [];
     for (const ally of this.allies) {
       if (ally.availableRiot) riotable.push(ally);
@@ -644,7 +806,7 @@ export class Player {
     const choices = this.game.market.hand.filter((c) => c.cost <= 5);
     const choice = this.subdueIn(choices);
     if (choice === -1) return;
-    this.deck.discard.push(choices[choice]);
+    this.acquire(choices[choice]);
     this.game.market.buy(choices[choice]);
   }
   special9() { // Soar: buy an eliminated card using money/boxings
@@ -663,7 +825,7 @@ export class Player {
     // entered market trash. Soar returns the same card object, so reset its
     // per-turn state before it can be drawn and auto-played again.
     if (card instanceof Ally) card.reset();
-    this.deck.discard.push(card);
+    this.acquire(card);
     const idx = this.game.market.discard.indexOf(card);
     if (idx !== -1) this.game.market.discard.splice(idx, 1);
   }
@@ -762,8 +924,422 @@ export class Player {
     const choices = this.game.market.discard;
     const choice = this.soarIn(choices);
     if (choice === -1) return;
-    this.deck.discard.push(choices[choice]);
+    this.acquire(choices[choice]);
     this.game.market.discard.splice(choice, 1);
+  }
+
+  // ── Well of Ascension effects ──
+
+  opponent(): Player {
+    return this.game.players[(this.turnOrder + 1) % this.game.players.length];
+  }
+
+  hasAlly(name: string): boolean {
+    return this.allies.some((a) => a.name === name);
+  }
+
+  /** Metals whose token is unused this turn (0..7). */
+  unusedMetals(): number[] {
+    const out: number[] = [];
+    for (let m = 0; m < 8; m++) if (this.metalTokens[m] === 0) out.push(m);
+    return out;
+  }
+
+  /** Flare metal token `m` on your own turn: the token is spent until
+   *  refreshed, and it supplies its metal (×2 under Duralumin). Single path
+   *  for the flare_metal action and every effect that flares, so the
+   *  ongoing triggers (Koloss, Disciple) apply uniformly. */
+  flareToken(m: number) {
+    if (m < 0 || m > 7 || this.metalTokens[m] !== 0) return;
+    this.metalTokens[m] = 4;
+    let provides = m;
+    if (this.hasAlly("Disciple") && !this.woa.discipleUsed) {
+      const others = [0, 1, 2, 3, 4, 5, 6, 7].filter((x) => x !== m);
+      const pick = this.metalPickIn("disciple", others, `Disciple: count the flared ${METAL_NAMES[m]} as another metal?`, true);
+      if (pick !== -1) { provides = pick; this.woa.discipleUsed = true; }
+    }
+    const copies = this.woa.duralumin ? 2 : 1;
+    this.metalAvailable[provides] += copies;
+    this.metalBurned[provides] += copies;
+    if (m === 0 && this.hasAlly("Koloss")) this.draw(1);
+  }
+
+  /** An effect of this player forces `target` to flare metal `m` off-turn.
+   *  Returns true when the token was actually unused (and is now spent). */
+  forceFlare(target: Player, m: number): boolean {
+    if (target === this || target.metalTokens[m] !== 0) return false;
+    target.metalTokens[m] = 2;
+    this.woa.oppLoss += 1;
+    // Koloss triggers on any Pewter flare, including forced off-turn ones.
+    // Off-turn draws wait for the owner's turn like end-of-turn draws.
+    if (m === 0 && target.hasAlly("Koloss")) target.deck.draw(1, target, { deferred: true });
+    return true;
+  }
+
+  /** `target` discards a card of their choosing from their (next-turn) hand. */
+  forceDiscard(target: Player): boolean {
+    const idx = target.forcedDiscardIn(`${this.name}: discard a card from your hand`);
+    if (idx < 0 || idx >= target.deck.hand.length) return false;
+    const [card] = target.deck.hand.splice(idx, 1);
+    card.pending = false;
+    target.deck.discard.push(card);
+    this.woa.oppLoss += 1;
+    return true;
+  }
+
+  /** Move one of this player's own cards to the market trash, counting it as
+   *  an elimination this turn. */
+  private _eliminateOwn(card: Card) {
+    this.eliminatedCardNames.push(card.name);
+    this.game.market.discard.push(card);
+    this.woa.eliminated += 1;
+  }
+
+  /** Acquire a card (buy / gain) into the discard pile — or onto the deck
+   *  when Convince is pending and the player opts in. */
+  acquire(card: Card) {
+    if (this.woa.convince) {
+      this.woa.convince = false;
+      if (this.confirmIn("convince", `Convince: put ${card.name} on top of your deck?`)) {
+        this.deck.cards.unshift(card);
+        return;
+      }
+    }
+    this.deck.discard.push(card);
+  }
+
+  /** Put an ally straight into play (Senator / Tracker / Atium-style gains
+   *  into hand — this engine plays allies the moment they reach the hand). */
+  private _putAllyInPlay(ally: Ally) {
+    ally.reset();
+    ally.play(this);
+    this.allies.push(ally);
+  }
+
+  /** Resolve the top ability of any card on this player's behalf. */
+  private _useTopAbility(card: Card) {
+    if (card instanceof Action) card.ability1(this);
+    else if (card instanceof Ally && card.def.ability1Effect) this.resolve(card.def.ability1Effect, card.def.ability1Amount ?? "");
+  }
+
+  /** Metal tokens + cards currently burning (Scheme). */
+  burningCount(): number {
+    let n = this.metalTokens[8];
+    for (let m = 0; m < 8; m++) if (this.metalTokens[m] === 1 || this.metalTokens[m] === 4) n += 1;
+    for (const c of this.deck.hand) if (c instanceof Action && c.burned) n += 1;
+    return n;
+  }
+
+  coinshot(max: number) {
+    const cap = Math.min(max, this.curBoxings);
+    if (cap <= 0) return;
+    const k = Math.max(0, Math.min(cap, this.amountIn("coinshot", cap, `Coinshot: pay up to ${cap} boxing${cap > 1 ? "s" : ""} for 3 damage each`)));
+    this.curBoxings -= k;
+    this.woa.coinshotSpent += k;
+    this.damage(3 * k);
+  }
+
+  discardForBx() {
+    for (;;) {
+      const choices = this.discardableHand();
+      if (choices.length === 0) return;
+      const i = this.pickCardIn("traverse_discard", choices, "Traverse: discard a card to gain a boxing", true);
+      if (i < 0 || i >= choices.length) return;
+      const card = choices[i];
+      if (card instanceof Funding) this.curMoney -= 1;
+      this.deck.hand.splice(this.deck.hand.indexOf(card), 1);
+      this.deck.discard.push(card);
+      this.curBoxings += 1;
+    }
+  }
+
+  bxDraw(max: number) {
+    const cap = Math.min(max, this.curBoxings);
+    if (cap <= 0) return;
+    const k = Math.max(0, Math.min(cap, this.amountIn("traverse_draw", cap, `Traverse: spend up to ${cap} boxings, draw a card for each`)));
+    this.curBoxings -= k;
+    this.draw(k);
+  }
+
+  revealFunding() {
+    const opp = this.opponent();
+    const n = opp.deck.hand.filter((c) => c instanceof Funding).length;
+    this.noticeIn("notice", `Pinpoint: ${opp.name} has ${n} Funding card${n === 1 ? "" : "s"} in hand.`);
+  }
+
+  useOppCard() {
+    const hand = this.opponent().deck.hand;
+    if (hand.length === 0) return;
+    // Deterministic "random" pick: prompt replays re-run this action from a
+    // snapshot, so it must not consume RNG state the snapshot doesn't restore.
+    let h = this.game.turncount * 31 + hand.length * 7;
+    for (const c of hand) h = (h * 33 + c.id) % 1000003;
+    const card = hand[h % hand.length];
+    this.noticeIn("notice", `Pinpoint revealed ${card.name}.`, [card]);
+    this._useTopAbility(card);
+  }
+
+  atiumDuel() {
+    const revealed = this.game.market.cards.splice(0, 3);
+    this.woa.duelCardIds = revealed.map((c) => c.id);
+    this.game.market.discard.push(...revealed);
+    for (const c of revealed) {
+      if (c.name === "Atium Duel") continue; // no recursive duels
+      this._useTopAbility(c);
+    }
+  }
+
+  atiumDuelAgain() {
+    for (const id of this.woa.duelCardIds) {
+      const c = this.game.market.discard.find((x) => x.id === id);
+      if (c && c.name !== "Atium Duel") this._useTopAbility(c);
+    }
+  }
+
+  useAnyAlly() {
+    const allies = this.game.players.flatMap((p) => p.allies).filter((a) => a.def.ability1Effect);
+    const i = this.pickCardIn("use_any_ally", allies, "Incite Anarchy: use the top ability of an Ally in play", false);
+    if (i >= 0 && i < allies.length) this._useTopAbility(allies[i]);
+  }
+
+  marketAlly() {
+    const allies = this.game.market.hand.filter((c): c is Ally => c instanceof Ally && !!c.def.ability1Effect);
+    const i = this.pickCardIn("market_ally", allies, "Incite Anarchy: activate an Ally in the Market, then eliminate it", false);
+    if (i < 0 || i >= allies.length) return;
+    const ally = allies[i];
+    this._useTopAbility(ally);
+    this.game.market.discard.push(ally);
+    this.game.market.buy(ally);
+  }
+
+  elimTopCost(maxCost: number) {
+    const choices = this.game.market.discard.filter((c) =>
+      c.cost <= maxCost && c.name !== "Confrontation" &&
+      (c instanceof Action || (c instanceof Ally && !!c.def.ability1Effect)));
+    const i = this.pickCardIn("elim_top_cost", choices, `Use the top ability of an eliminated card costing ${maxCost} or less`, true);
+    if (i >= 0 && i < choices.length) this._useTopAbility(choices[i]);
+  }
+
+  searchElim() {
+    const cards = this.deck.cards;
+    if (cards.length === 0) return;
+    const i = this.pickCardIn("search_elim", [...cards], "Covert Soothe: choose a card in your deck to eliminate", true);
+    if (i >= 0 && i < cards.length) {
+      const [card] = cards.splice(i, 1);
+      this._eliminateOwn(card);
+    }
+    shuffle(this.deck.cards, this.deck.rng);
+  }
+
+  flareAll() {
+    const metals = this.unusedMetals();
+    const m = this.metalPickIn("flare_all", metals, "Scheme: flare a metal — every other player flares it too", false);
+    if (m < 0) return;
+    this.flareToken(m);
+    for (const p of this.game.players) if (p !== this) this.forceFlare(p, m);
+  }
+
+  forceFlareOrDiscard() {
+    for (const p of this.game.players) {
+      if (p === this) continue;
+      const m = p.flareOrDiscardIn(p.unusedMetals(), `${this.name}: flare a metal of your choice, or discard a card`);
+      if (m >= 0 && this.forceFlare(p, m)) continue;
+      this.forceDiscard(p);
+    }
+  }
+
+  forceCopperOrDiscard() {
+    for (const p of this.game.players) {
+      if (p === this) continue;
+      const m = p.flareOrDiscardIn(p.metalTokens[3] === 0 ? [3] : [], `${this.name}: flare Copper, or discard a card`);
+      if (m === 3 && this.forceFlare(p, 3)) continue;
+      this.forceDiscard(p);
+    }
+  }
+
+  savantMarket() {
+    for (const c of [...this.game.market.hand]) {
+      if (c instanceof Action) this.resolveSavant(c);
+    }
+  }
+
+  /** Resolve a card's Savant (burn) effect, twice under Research. */
+  resolveSavant(card: Action) {
+    const b = card.burnEffect;
+    if (!b) return;
+    this.resolve(b[0], b[1]);
+    if (this.woa.savantDouble) this.resolve(b[0], b[1]);
+  }
+
+  stealBx(n: number) {
+    for (const p of this.game.players) {
+      if (p === this) continue;
+      const k = Math.min(n, p.curBoxings);
+      p.curBoxings -= k;
+      this.curBoxings += k;
+    }
+  }
+
+  refreshForce() {
+    const spent = this.metalTokens.slice(0, 8)
+      .map((v, i) => ({ v, i })).filter(({ v }) => v === 2 || v === 4).map(({ i }) => i);
+    if (spent.length === 0) return;
+    let m = spent.length === 1 ? spent[0] : this.refreshIn();
+    if (!spent.includes(m)) m = spent[0];
+    this.metalTokens[m] = this.metalTokens[m] === 4 ? 3 : 0;
+    for (const p of this.game.players) if (p !== this) this.forceFlare(p, m);
+  }
+
+  exchangeTop() {
+    const choices = this.discardableHand();
+    const i = this.pickCardIn("exchange_top", choices, "Researcher: put a card from your hand on top of your deck and take the top card", true);
+    if (i < 0 || i >= choices.length) return;
+    const card = choices[i];
+    if (card instanceof Funding) this.curMoney -= 1;
+    this.deck.hand.splice(this.deck.hand.indexOf(card), 1);
+    this.draw(1);
+    this.deck.cards.unshift(card);
+  }
+
+  exchangeElim() {
+    const trash = this.game.market.discard;
+    const choices = this.discardableHand().filter((h) => trash.some((t) => t.cost === h.cost));
+    const i = this.pickCardIn("exchange_elim_give", choices, "Tracker: choose a card from your hand to exchange", true);
+    if (i < 0 || i >= choices.length) return;
+    const give = choices[i];
+    const takes = trash.filter((t) => t.cost === give.cost);
+    const j = this.pickCardIn("exchange_elim_take", takes, `Tracker: take an eliminated card costing ${give.cost}`, false);
+    if (j < 0 || j >= takes.length) return;
+    const take = takes[j];
+    if (give instanceof Funding) this.curMoney -= 1;
+    this.deck.hand.splice(this.deck.hand.indexOf(give), 1);
+    this._eliminateOwn(give);
+    trash.splice(trash.indexOf(take), 1);
+    if (take instanceof Ally) this._putAllyInPlay(take);
+    else {
+      this.deck.hand.push(take);
+      if (take instanceof Funding) take.play(this);
+    }
+  }
+
+  searchAlly() {
+    const pool = [...this.deck.discard, ...this.deck.cards].filter((c): c is Ally => c instanceof Ally);
+    const i = this.pickCardIn("search_ally", pool, "Senator: put an Ally from your discard pile or deck into play", true);
+    if (i >= 0 && i < pool.length) {
+      const ally = pool[i];
+      for (const zone of [this.deck.discard, this.deck.cards]) {
+        const k = zone.indexOf(ally);
+        if (k !== -1) zone.splice(k, 1);
+      }
+      this._putAllyInPlay(ally);
+    }
+    shuffle(this.deck.cards, this.deck.rng);
+  }
+
+  elimToMarketTop() {
+    const trash = this.game.market.discard;
+    const i = this.pickCardIn("elim_to_market_top", [...trash], "Revolutionary: put an eliminated card on top of the Market deck", true);
+    if (i < 0 || i >= trash.length) return;
+    const [card] = trash.splice(i, 1);
+    this.game.market.cards.unshift(card);
+  }
+
+  peekDeck() {
+    this.noticeIn("peek_deck", "Gold: your deck, top to bottom", [...this.deck.cards]);
+  }
+
+  electrum() {
+    // Decide everything on a copy first. Prompts roll the session back to a
+    // snapshot that rebuilds zones from card ids, so cards must never sit
+    // outside a zone while a prompt can still fire.
+    const n = Math.min(5, this.deck.cards.length);
+    const top = this.deck.cards.slice(0, n);
+    const discards: Card[] = [];
+    for (;;) {
+      const i = this.pickCardIn("electrum_discard", top, "Electrum: discard any of your top cards (Skip when done)", true);
+      if (i < 0 || i >= top.length) break;
+      discards.push(...top.splice(i, 1));
+    }
+    // Put the rest back in any order: pick the new top card first.
+    const ordered: Card[] = [];
+    while (top.length > 1) {
+      const i = this.pickCardIn("electrum_order", top, "Electrum: choose the next card from the top of your deck", false);
+      ordered.push(...top.splice(i >= 0 && i < top.length ? i : 0, 1));
+    }
+    ordered.push(...top);
+    this.deck.cards.splice(0, n, ...ordered);
+    this.deck.discard.push(...discards);
+  }
+
+  aluminum() {
+    for (;;) {
+      const metals = this.unusedMetals();
+      const m = this.metalPickIn("aluminum", metals, "Aluminum: flare a metal to eliminate up to 2 cards (Skip when done)", true);
+      if (m < 0 || !metals.includes(m)) return;
+      this.flareToken(m);
+      this.eliminate(2);
+    }
+  }
+
+  /** Buy + Eliminate: use the eliminated card's top ability. Items resolve
+   *  their effect; self-referencing parts (Duralumin's top-deck, Supply
+   *  Cache / Atium Bead self-elimination) do nothing — it's already gone. */
+  useBoughtEliminated(card: Card) {
+    if (card instanceof Item) {
+      const [effect, amount] = card.effect;
+      this.resolve(effect, amount);
+      this.woa.itemDest = "discard";
+    } else {
+      (card as Action).ability1(this);
+    }
+  }
+
+  /** True while an Item is being played from hand (vs. Buy + Eliminate). */
+  private _itemFromHand = false;
+
+  /** Play an Item card from hand: resolve its effect, then send it to the
+   *  destination the effect picked (discard by default). */
+  playItem(card: Item) {
+    if (!this.deck.hand.includes(card)) return;
+    // The card stays in hand (as the active card, so discard / eliminate
+    // choices skip it) until the effect finishes: a prompt mid-effect rolls
+    // back to a snapshot that only restores cards found in a zone.
+    this._active_card = card;
+    this.woa.itemDest = "discard";
+    const [effect, amount] = card.effect;
+    this._itemFromHand = true;
+    try {
+      this.resolve(effect, amount);
+    } finally {
+      this._itemFromHand = false;
+    }
+    const dest = this.woa.itemDest as WoaTurnState["itemDest"];
+    this.woa.itemDest = "discard";
+    this._active_card = null;
+    const idx = this.deck.hand.indexOf(card);
+    // A bot's eliminate heuristic may have already taken the card itself.
+    if (idx === -1) return;
+    this.deck.hand.splice(idx, 1);
+    if (dest === "top") this.deck.cards.unshift(card);
+    else if (dest === "elim") this._eliminateOwn(card);
+    else this.deck.discard.push(card);
+  }
+
+  /** King (ongoing): opponents who aren't burning Zinc or Copper can't use
+   *  ally abilities on their turn. */
+  allyAbilitiesBlocked(): boolean {
+    if (this.metalBurned[4] > 0 || this.metalBurned[3] > 0) return false;
+    return this.game.players.some((p) => p !== this && p.hasAlly("King"));
+  }
+
+  /** Bodyguard (ongoing): buying a 2nd boxing in a turn grants one extra. */
+  private _countBoxingsBought(n: number) {
+    if (n <= 0) return;
+    this.woa.boxingsBought += n;
+    if (this.woa.boxingsBought >= 2 && !this.woa.bodyguardPaid && this.hasAlly("Bodyguard")) {
+      this.woa.bodyguardPaid = true;
+      this.curBoxings += 1;
+    }
   }
 
   // ── Metal token helpers ──
@@ -772,6 +1348,36 @@ export class Player {
     if (val === 1 || val === 3) return 0;
     if (val === 4) return 2;
     return val;
+  }
+
+  // ── End of turn ──
+  // Shared by Player.performAction("end_actions") (bots / self-play) and the
+  // session's human flow, which runs the two halves at different times
+  // (cleanup waits until after the damage phase). Keep end-of-turn rules here.
+
+  /** Close the actions phase: leftover money → boxings, clear pools, metal
+   *  tokens and once-per-turn abilities. Returns the boxings gained. */
+  endActions(): number {
+    const boxings = Math.floor(this.curMoney / 2);
+    this._countBoxingsBought(boxings);
+    this.curBoxings += boxings;
+    this.curMoney = 0;  // pMoney is applied at the start of the next turn instead
+    this.curMission = 0;
+    this.metalTokens = this.metalTokens.map((v) => this.resetToken(v));
+    this.metalTokens[8] = 0;
+    this.metalAvailable = new Array(9).fill(0);
+    this.metalBurned = new Array(9).fill(0);
+    this.charAbility1 = true;
+    this.charAbility2 = true;
+    this.charAbility3 = true;
+    return boxings;
+  }
+
+  /** Discard and redraw, reset allies and per-turn expansion state. */
+  endTurnCleanup(game: Game) {
+    this.deck.cleanUp(this, game.market);
+    for (const ally of this.allies) ally.reset();
+    this.woa = freshWoaTurn();
   }
 
   // ── Action generation ──
@@ -802,8 +1408,12 @@ export class Player {
 
     // Card actions (burn, refresh, use metal)
     for (const card of this.deck.hand) {
-      if (card instanceof Funding) continue;
-      const actionCard = card as Action;
+      if (card instanceof Item) {
+        actions.push({ type: "play_item", index: idx++, card });
+        continue;
+      }
+      if (!(card instanceof Action)) continue;
+      const actionCard = card;
       if (!actionCard.burned) {
         if (actionCard.metalUsed === 0) {
           if (actionCard.metal === 8) {
@@ -833,7 +1443,7 @@ export class Player {
             }
           }
         }
-        if (this.metalAvailable[actionCard.metal] && actionCard.metalUsed < actionCard.capacity) {
+        if (actionCard.metalUsed < actionCard.capacity && this.metalAvailable[actionCard.nextMetal]) {
           actions.push({ type: "use_metal", index: idx++, card: actionCard });
         }
       }
@@ -859,14 +1469,14 @@ export class Player {
       if (card.cost <= this.curMoney) {
         actions.push({ type: "buy", index: idx++, card });
         if (this.training >= 8 && this.charAbility2 &&
-            (card instanceof Action || (card instanceof Ally && card.def.ability1Effect))) {
+            (card instanceof Action || card instanceof Item || (card instanceof Ally && card.def.ability1Effect))) {
           actions.push({ type: "buy_eliminate", index: idx++, card });
         }
       }
     }
 
-    // Ally abilities
-    for (const ally of this.allies) {
+    // Ally abilities (none while an opponent's King locks them out)
+    for (const ally of (this.allyAbilitiesBlocked() ? [] : this.allies)) {
       if (ally.available1 && this.metalBurned[ally.metal] > 0) {
         actions.push({ type: "ally_ability_1", index: idx++, card: ally });
       }
@@ -896,7 +1506,7 @@ export class Player {
         const boxingsCost = card.cost - this.curMoney;
         actions.push({ type: "buy_with_boxings", index: idx++, card, boxingsCost });
         if (this.training >= 8 && this.charAbility2 &&
-            (card instanceof Action || (card instanceof Ally && card.def.ability1Effect))) {
+            (card instanceof Action || card instanceof Item || (card instanceof Ally && card.def.ability1Effect))) {
           actions.push({ type: "buy_elim_boxings", index: idx++, card, boxingsCost });
         }
       }
@@ -917,18 +1527,8 @@ export class Player {
 
     switch (action.type) {
       case "end_actions": {
-        this.curBoxings += Math.floor(this.curMoney / 2);
-        this.curMoney = 0;  // pMoney is applied at the start of the next turn instead
-        this.curMission = 0;
-        this.metalTokens = this.metalTokens.map((v) => this.resetToken(v));
-        this.metalTokens[8] = 0;
-        this.metalAvailable = new Array(9).fill(0);
-        this.metalBurned = new Array(9).fill(0);
-        this.charAbility1 = true;
-        this.charAbility2 = true;
-        this.charAbility3 = true;
-        this.deck.cleanUp(this, game.market);
-        for (const ally of this.allies) ally.reset();
+        this.endActions();
+        this.endTurnCleanup(game);
         break;
       }
       case "advance_mission": {
@@ -943,6 +1543,9 @@ export class Player {
       }
       case "burn_card": {
         action.card.burn(this);
+        // Research: Savant effects resolve a second time.
+        const savant = action.card.burnEffect;
+        if (savant && this.woa.savantDouble) this.resolve(savant[0], savant[1]);
         this.metalAvailable[action.metalIndex] += 1;
         this.metalBurned[action.metalIndex] += 1;
         if (action.card.metal === 8 && action.metalIndex !== 8) {
@@ -963,12 +1566,13 @@ export class Player {
       }
       case "use_metal": {
         const card = action.card as Action;
-        if (this.metalAvailable[card.metal] > 0) {
-          this.metalAvailable[card.metal] -= 1;
+        const metal = card.nextMetal;
+        if (this.metalAvailable[metal] > 0) {
+          this.metalAvailable[metal] -= 1;
           card.addMetal(this);
         } else if (this.metalAvailable[8]) {
           this.metalAvailable[8] -= 1;
-          this.metalBurned[card.metal] += 1;
+          this.metalBurned[metal] += 1;
           card.addMetal(this);
         }
         break;
@@ -986,15 +1590,12 @@ export class Player {
         break;
       }
       case "flare_metal": {
-        const mi = action.metalIndex;
-        this.metalTokens[mi] = 4; // flared
-        this.metalAvailable[mi] += 1;
-        this.metalBurned[mi] += 1;
+        this.flareToken(action.metalIndex);
         break;
       }
       case "buy": {
         this.curMoney -= action.card.cost;
-        this.deck.discard.push(action.card);
+        this.acquire(action.card);
         game.market.buy(action.card);
         break;
       }
@@ -1003,7 +1604,7 @@ export class Player {
         this.charAbility2 = false;
         game.market.discard.push(action.card);
         game.market.buy(action.card);
-        (action.card as Action).ability1(this);
+        this.useBoughtEliminated(action.card);
         break;
       }
       case "ally_ability_1": {
@@ -1036,7 +1637,7 @@ export class Player {
       case "buy_with_boxings": {
         this.curMoney = 0;
         this.curBoxings -= action.boxingsCost;
-        this.deck.discard.push(action.card);
+        this.acquire(action.card);
         game.market.buy(action.card);
         break;
       }
@@ -1046,17 +1647,22 @@ export class Player {
         this.charAbility2 = false;
         game.market.discard.push(action.card);
         game.market.buy(action.card);
-        (action.card as Action).ability1(this);
+        this.useBoughtEliminated(action.card);
         break;
       }
       case "buy_boxing": {
         this.curMoney -= 2;
         this.curBoxings += 1;
+        this._countBoxingsBought(1);
         break;
       }
       case "use_boxing": {
         this.curBoxings -= 1;
         this.curMoney += 1;
+        break;
+      }
+      case "play_item": {
+        this.playItem(action.card as Item);
         break;
       }
     }
@@ -1129,6 +1735,8 @@ export class Player {
         return { type: action.type, code, index: action.index, description: "Buy a boxing (2 money → 1 boxing)" };
       case "use_boxing":
         return { type: action.type, code, index: action.index, description: "Use a boxing (1 boxing → 1 money)" };
+      case "play_item":
+        return { type: action.type, code, index: action.index, description: `Play ${action.card.name}`, cardId: action.card.id };
     }
   }
 
@@ -1179,6 +1787,11 @@ export class Player {
       ability1metal: this.ability1metal,
       ability1effect: this.ability1effect,
       ability1amount: this.ability1amount,
+      // Researcher / Tracker ongoing: the owner may look at these at any time.
+      ...(revealHand && this.hasAlly("Researcher") && this.deck.cards[0]
+        ? { peekDeckTop: this.deck.cards[0].toJSON() } : {}),
+      ...(revealHand && this.hasAlly("Tracker") && this.game.market.cards[0]
+        ? { peekMarketTop: this.game.market.cards[0].toJSON() } : {}),
     };
   }
 }

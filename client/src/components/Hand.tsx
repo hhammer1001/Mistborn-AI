@@ -134,8 +134,13 @@ function actionLabel(a: GameAction, card?: CardData): { text: string; metalIcon?
     }
     case 4: {
       const suffix = card ? nextAbilityLabel(card) : null;
-      return { text: "Use Metal", suffix: suffix ? `→ ${suffix}` : undefined };
+      // Expansion cards can need a different metal for the next ability.
+      const next = card?.nextMetal;
+      const icon = next !== undefined && next !== card?.metal ? metalIcon(next) : undefined;
+      return { text: "Use Metal", metalIcon: icon, suffix: suffix ? `→ ${suffix}` : undefined };
     }
+    case 17:
+      return { text: "Play" };
     default:
       return { text: a.description.split(" ").slice(0, 3).join(" ") };
   }
@@ -297,10 +302,12 @@ function getCompositeActions(
   const metalUsed = card.metalUsed ?? 0;
   if (metalUsed >= capacity) return composites;
 
-  // Card already has metal available — no composite needed (code 4 already exists)
-  if (player.metalAvailable[card.metal] > 0) return composites;
+  // Metal the next ability consumes (expansion cards may print a different
+  // metal on ability 2, e.g. Snatch: Iron then +Tin).
+  const cardMetal = card.nextMetal ?? card.metal;
 
-  const cardMetal = card.metal;
+  // Card already has metal available — no composite needed (code 4 already exists)
+  if (player.metalAvailable[cardMetal] > 0) return composites;
 
   // 1) "Burn atium token (as cardMetal) + add to this card" — only listed
   //    when the player has an atium token AND a burn slot left (the
@@ -384,6 +391,10 @@ function getBottomMenuOption(
   actions: GameAction[],
   composites: CompositeAction[],
 ): BottomMenuOption | null {
+  if (card.type === "item") {
+    const play = actions.find((a) => a.code === 17);
+    return play ? { type: "action", actionIndex: play.index } : null;
+  }
   if (card.type !== "action") return null;
 
   const isAtiumCard = actions.filter((a) => a.code === 2).length > 2;
@@ -447,7 +458,19 @@ export function Hand({ cards, actions, player, onAction, onCompositeAction, deck
 
   return (
     <div className="hand-zone">
-      <h3>Your Hand <span className="subtle">Deck: {deckSize ?? "?"} | Discard: {discardSize ?? "?"}</span></h3>
+      <h3>
+        Your Hand <span className="subtle">Deck: {deckSize ?? "?"} | Discard: {discardSize ?? "?"}</span>
+        {player.peekDeckTop && (
+          <span className="hand-peek" title="Researcher: top card of your deck">
+            Top of deck: <strong>{player.peekDeckTop.name}</strong>
+          </span>
+        )}
+        {player.peekMarketTop && (
+          <span className="hand-peek" title="Tracker: top card of the Market deck">
+            Market top: <strong>{player.peekMarketTop.name}</strong>
+          </span>
+        )}
+      </h3>
       <div className="card-row" ref={scrollRef}>
         {groups.map((group) => {
           const groupActions = getGroupActions(group.allIds);

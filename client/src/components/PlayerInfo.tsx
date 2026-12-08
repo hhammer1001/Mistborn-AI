@@ -211,7 +211,10 @@ export function PlayerInfo({ player, isOpponent, actions, onAction, onCompositeA
         </div>
         <div className="stat-block boxings">
           <span className="stat-value"><AnimatedNumber value={player.boxings} tone="money" /></span>
-          <span className="stat-label">Boxings</span>
+          <span className="stat-label">
+            <img className="stat-label-icon" src="/cards/icons/boxing.png" alt="" draggable={false} />
+            Boxings
+          </span>
         </div>
         <div className="stat-block burns">
           <span className="stat-value"><AnimatedNumber value={player.burns} /></span>
