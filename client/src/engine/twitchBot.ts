@@ -1,5 +1,6 @@
 import { Player, copyPlayerState } from "./player";
 import { Action, Ally, Card, Funding } from "./card";
+import type { Seekable } from "./card";
 import { PlayerDeck } from "./deck";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
@@ -126,7 +127,7 @@ function installPromptHeuristics(p: Player) {
     if (this.game.market.hand.length === 0) return -1;
     return pickLowestValue(this.game.market.hand);
   };
-  p.seekIn = function (_twice, _seeker, choices: Action[]): [number, number] {
+  p.seekIn = function (_twice, _seeker, choices: Seekable[]): [number, number] {
     // Exclude seek-ability1 cards to avoid infinite seek→seek chains.
     const safe = choices
       .map((c, i) => ({ c, i }))

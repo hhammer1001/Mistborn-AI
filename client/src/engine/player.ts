@@ -1,4 +1,4 @@
-import { Card, Action, Ally, Funding, Item } from "./card";
+import { Card, Action, Ally, Funding, Item, type Seekable } from "./card";
 import { freshWoaTurn, cloneWoaTurn, type WoaTurnState } from "./woaState";
 import { PlayerDeck, shuffle } from "./deck";
 import type { Mission } from "./mission";
@@ -229,7 +229,8 @@ export class Player {
       topdeckSelf: () => { this.woa.itemDest = "top"; },
       duralumin: () => { this.woa.duralumin = true; },
       elimSelfOptional: () => {
-        if (this._itemFromHand && this.confirmIn("supply_cache_elim", "Eliminate Supply Cache?")) this.woa.itemDest = "elim";
+        const z = this._itemZone;
+        if ((z === "hand" || z === "market") && this.confirmIn("supply_cache_elim", "Eliminate Supply Cache?")) this.woa.itemDest = "elim";
       },
       elimSelf: () => { this.woa.itemDest = "elim"; },
     };
@@ -383,7 +384,7 @@ export class Player {
   discardIn(_choices: Card[]): number { return -1; }
   subdueIn(_choices: Card[]): number { return -1; }
   soarIn(_choices: Card[]): number { return -1; }
-  confrontationIn(_choices: Action[]): number { return -1; }
+  confrontationIn(_choices: Seekable[]): number { return -1; }
   informantIn(_card: Card): boolean { return false; }
   keeperIn(_choices: Card[]): number { return -1; }
   chooseIn(options: string[]): number {
@@ -395,7 +396,7 @@ export class Player {
   refreshIn(): number { return 0; }
   pushIn(): number { return -1; }
   riotIn(_riotable: Ally[]): Ally { return _riotable[0]; }
-  seekIn(_twice: boolean, _seeker: boolean, _choices: Action[]): [number, number] { return [-1, -1]; }
+  seekIn(_twice: boolean, _seeker: boolean, _choices: Seekable[]): [number, number] { return [-1, -1]; }
   cloudP(_card: Action): boolean { return false; }
 
   // ── Well of Ascension decisions ──
@@ -696,15 +697,16 @@ export class Player {
     }
   }
 
-  seek(amount: number): Action | null {
+  seek(amount: number): Seekable | null {
     let seeker = false;
     let twice = false;
     if (amount === -6) { amount = 6; twice = true; }
     else if (amount === -5) { amount = 5; seeker = true; }
 
-    const choices: Action[] = [];
+    // Metal-less Items can be sought too — their top ability is their effect.
+    const choices: Seekable[] = [];
     for (const c of this.game.market.hand) {
-      if (c.cost <= amount && c instanceof Action) choices.push(c);
+      if (c.cost <= amount && (c instanceof Action || c instanceof Item)) choices.push(c);
     }
     if (choices.length === 0) return null;
     if (choices.length === 1) twice = false;
@@ -726,12 +728,12 @@ export class Player {
    *  seek event for the session to surface in the activity log. Keeps the
    *  heal/damage/etc. earned via seek visible instead of folding silently
    *  into the parent action's effect line. */
-  private _applySeekChoice(card: Action) {
+  private _applySeekChoice(card: Seekable) {
     const before = {
       health: this.curHealth, damage: this.curDamage, money: this.curMoney,
       mission: this.curMission, training: this.training,
     };
-    card.ability1(this);
+    this.useTopAbility(card);
     const after = {
       health: this.curHealth, damage: this.curDamage, money: this.curMoney,
       mission: this.curMission, training: this.training,
@@ -889,16 +891,16 @@ export class Player {
     }
     this.game.market.draw(cleared.length);
   }
-  special12() { // Confrontation 1: play first ability of an eliminated action
-    const choices: Action[] = [];
+  special12() { // Confrontation 1: play first ability of an eliminated action (or Item)
+    const choices: Seekable[] = [];
     for (const card of this.game.market.discard) {
       // Skip Confrontation itself — its ability1 is special12, which would recurse
-      if (card instanceof Action && card.name !== "Confrontation") choices.push(card);
+      if ((card instanceof Action || card instanceof Item) && card.name !== "Confrontation") choices.push(card);
     }
     if (choices.length === 0) return;
     const choice = this.confrontationIn(choices);
     if (choice === -1) return;
-    choices[choice].ability1(this);
+    this.useTopAbility(choices[choice]);
   }
   special13() { // Confrontation 2: instant victory
     this.game.victoryType = "C";
@@ -939,12 +941,12 @@ export class Player {
   /** Seeker 2: replay only the card selected by this Seeker's ability 1. */
   resolveSeekerAbility2(seeker: Ally) {
     const soughtCard = this.game.market.hand.find((c) => c.id === seeker.soughtCardId);
-    if (soughtCard instanceof Action) soughtCard.ability1(this);
+    if (soughtCard instanceof Action || soughtCard instanceof Item) this.useTopAbility(soughtCard);
   }
 
   special16() { // Legacy fallback for effects that still resolve special16 directly
     const soughtCard = this.game.market.hand.find((c) => c.sought);
-    if (soughtCard instanceof Action) soughtCard.ability1(this);
+    if (soughtCard instanceof Action || soughtCard instanceof Item) this.useTopAbility(soughtCard);
   }
   special17() { // Mercenary: gain any eliminated card to discard
     const choices = this.game.market.discard;
@@ -1043,8 +1045,11 @@ export class Player {
   }
 
   /** Resolve the top ability of any card on this player's behalf. */
-  private _useTopAbility(card: Card) {
-    if (card instanceof Action) card.ability1(this);
+  /** Use any card's top ability on this player's behalf. Items go through
+   *  useItem so "this card" effects follow the card wherever it is. */
+  useTopAbility(card: Card) {
+    if (card instanceof Item) this.useItem(card);
+    else if (card instanceof Action) card.ability1(this);
     else if (card instanceof Ally && card.def.ability1Effect) this.resolve(card.def.ability1Effect, card.def.ability1Amount ?? "");
   }
 
@@ -1099,7 +1104,7 @@ export class Player {
     for (const c of hand) h = (h * 33 + c.id) % 1000003;
     const card = hand[h % hand.length];
     this.noticeIn("notice", `Pinpoint revealed ${card.name}.`, [card]);
-    this._useTopAbility(card);
+    this.useTopAbility(card);
   }
 
   atiumDuel() {
@@ -1108,21 +1113,21 @@ export class Player {
     this.game.market.discard.push(...revealed);
     for (const c of revealed) {
       if (c.name === "Atium Duel") continue; // no recursive duels
-      this._useTopAbility(c);
+      this.useTopAbility(c);
     }
   }
 
   atiumDuelAgain() {
     for (const id of this.woa.duelCardIds) {
       const c = this.game.market.discard.find((x) => x.id === id);
-      if (c && c.name !== "Atium Duel") this._useTopAbility(c);
+      if (c && c.name !== "Atium Duel") this.useTopAbility(c);
     }
   }
 
   useAnyAlly() {
     const allies = this.game.players.flatMap((p) => p.allies).filter((a) => a.def.ability1Effect);
     const i = this.pickCardIn("use_any_ally", allies, "Incite Anarchy: use the top ability of an Ally in play", false);
-    if (i >= 0 && i < allies.length) this._useTopAbility(allies[i]);
+    if (i >= 0 && i < allies.length) this.useTopAbility(allies[i]);
   }
 
   marketAlly() {
@@ -1130,7 +1135,7 @@ export class Player {
     const i = this.pickCardIn("market_ally", allies, "Incite Anarchy: activate an Ally in the Market, then eliminate it", false);
     if (i < 0 || i >= allies.length) return;
     const ally = allies[i];
-    this._useTopAbility(ally);
+    this.useTopAbility(ally);
     this.game.market.discard.push(ally);
     this.game.market.buy(ally);
   }
@@ -1138,9 +1143,9 @@ export class Player {
   elimTopCost(maxCost: number) {
     const choices = this.game.market.discard.filter((c) =>
       c.cost <= maxCost && c.name !== "Confrontation" &&
-      (c instanceof Action || (c instanceof Ally && !!c.def.ability1Effect)));
+      (c instanceof Action || c instanceof Item || (c instanceof Ally && !!c.def.ability1Effect)));
     const i = this.pickCardIn("elim_top_cost", choices, `Use the top ability of an eliminated card costing ${maxCost} or less`, true);
-    if (i >= 0 && i < choices.length) this._useTopAbility(choices[i]);
+    if (i >= 0 && i < choices.length) this.useTopAbility(choices[i]);
   }
 
   searchElim() {
@@ -1308,44 +1313,70 @@ export class Player {
    *  their effect; self-referencing parts (Duralumin's top-deck, Supply
    *  Cache / Atium Bead self-elimination) do nothing — it's already gone. */
   useBoughtEliminated(card: Card) {
-    if (card instanceof Item) {
-      const [effect, amount] = card.effect;
-      this.resolve(effect, amount);
-      this.woa.itemDest = "discard";
-    } else {
-      (card as Action).ability1(this);
-    }
+    // Buy + Eliminate: the card stays eliminated whatever its effect says.
+    if (card instanceof Item) this.useItem(card, false);
+    else (card as Action).ability1(this);
   }
 
-  /** True while an Item is being played from hand (vs. Buy + Eliminate). */
-  private _itemFromHand = false;
+  /** Zone of the Item whose effect is resolving (null when none). */
+  private _itemZone: "hand" | "market" | "trash" | "elsewhere" | null = null;
 
-  /** Play an Item card from hand: resolve its effect, then send it to the
-   *  destination the effect picked (discard by default). */
+  /** Play an Item card from hand. */
   playItem(card: Item) {
-    if (!this.deck.hand.includes(card)) return;
-    // The card stays in hand (as the active card, so discard / eliminate
-    // choices skip it) until the effect finishes: a prompt mid-effect rolls
-    // back to a snapshot that only restores cards found in a zone.
-    this._active_card = card;
-    this.woa.itemDest = "discard";
-    const [effect, amount] = card.effect;
-    this._itemFromHand = true;
+    if (this.deck.hand.includes(card)) this.useItem(card);
+  }
+
+  /** Resolve an Item's effect, then move it according to "this card" parts
+   *  of the effect (Duralumin top-deck, Atium Bead / Supply Cache
+   *  self-eliminate), from wherever it was used:
+   *    hand   → discard (default) / top of deck / eliminated
+   *    market (Seek) → stays, or top of your deck / eliminated (market refills)
+   *    eliminated pile (Confrontation, Targeted Silence, Atium Duel) → stays, or
+   *      top of your deck; Buy + Eliminate (canLeaveTrash = false) always stays
+   *  The card stays in its zone until the effect finishes: a prompt mid-
+   *  effect rolls back to a snapshot that only restores cards in a zone. */
+  useItem(card: Item, canLeaveTrash = true) {
+    const market = this.game.market;
+    const zone = this.deck.hand.includes(card) ? "hand"
+      : market.hand.includes(card) ? "market"
+      : market.discard.includes(card) ? "trash"
+      : "elsewhere";
+    // In hand it's the active card, so discard / eliminate choices skip it.
+    if (zone === "hand") this._active_card = card;
+    this.woa.itemDest = zone === "hand" ? "discard" : "stay";
+    this._itemZone = zone;
     try {
+      const [effect, amount] = card.effect;
       this.resolve(effect, amount);
     } finally {
-      this._itemFromHand = false;
+      this._itemZone = null;
     }
     const dest = this.woa.itemDest as WoaTurnState["itemDest"];
     this.woa.itemDest = "discard";
-    this._active_card = null;
-    const idx = this.deck.hand.indexOf(card);
-    // A bot's eliminate heuristic may have already taken the card itself.
-    if (idx === -1) return;
-    this.deck.hand.splice(idx, 1);
-    if (dest === "top") this.deck.cards.unshift(card);
-    else if (dest === "elim") this._eliminateOwn(card);
-    else this.deck.discard.push(card);
+
+    if (zone === "hand") {
+      this._active_card = null;
+      const idx = this.deck.hand.indexOf(card);
+      // A bot's eliminate heuristic may have already taken the card itself.
+      if (idx === -1) return;
+      this.deck.hand.splice(idx, 1);
+      if (dest === "top") this.deck.cards.unshift(card);
+      else if (dest === "elim") this._eliminateOwn(card);
+      else this.deck.discard.push(card);
+    } else if (zone === "market" && market.hand.includes(card)) {
+      if (dest === "top") {
+        market.buy(card); // removes it and refills the market
+        this.deck.cards.unshift(card);
+      } else if (dest === "elim") {
+        market.discard.push(card);
+        market.buy(card);
+      }
+    } else if (zone === "trash" && canLeaveTrash && market.discard.includes(card)) {
+      if (dest === "top") {
+        market.discard.splice(market.discard.indexOf(card), 1);
+        this.deck.cards.unshift(card);
+      }
+    }
   }
 
   /** King (ongoing): opponents who aren't burning Zinc or Copper can't use

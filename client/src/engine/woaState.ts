@@ -30,8 +30,9 @@ export interface WoaTurnState {
   bodyguardPaid: boolean;
   /** Atium Duel: ids of the market cards revealed by ability 1. */
   duelCardIds: number[];
-  /** Where the Item currently being played ends up. */
-  itemDest: "discard" | "top" | "elim";
+  /** Where the Item whose effect is resolving ends up: "stay" leaves it in
+   *  the zone it was used from (market / eliminated pile). */
+  itemDest: "discard" | "top" | "elim" | "stay";
   /** Ally ids in play when this player's previous turn ended. Anything in
    *  play now that isn't listed came into play this turn (discardable while
    *  unused). Set by Player.endTurnCleanup, not reset with the rest. */

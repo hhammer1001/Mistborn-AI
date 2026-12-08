@@ -1,5 +1,6 @@
 import { Player } from "./player";
 import { Card, Action, Ally, Funding } from "./card";
+import type { Seekable } from "./card";
 import { PlayerDeck } from "./deck";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
@@ -329,7 +330,7 @@ export class Twonky extends Player {
     return sorted[0].card;
   }
 
-  override seekIn(twice: boolean, _seeker: boolean, choices: Action[]): [number, number] {
+  override seekIn(twice: boolean, _seeker: boolean, choices: Seekable[]): [number, number] {
     this.seekCount += 1;
     if (this.seekCount > 100) return [-1, -1];
     const sorted = choices

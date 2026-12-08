@@ -8,6 +8,7 @@
 
 import { Player } from "./player";
 import { Card, Action, Ally } from "./card";
+import type { Seekable } from "./card";
 import { PromptNeeded } from "./prompt";
 import type { PromptOption } from "./prompt";
 import type { PlayerDeck } from "./deck";
@@ -247,7 +248,7 @@ export class WebPlayer extends Player {
     throw new PromptNeeded("riot", options, "Choose an ally to activate");
   }
 
-  override seekIn(twice: boolean, seeker: boolean, choices: Action[]): [number, number] {
+  override seekIn(twice: boolean, seeker: boolean, choices: Seekable[]): [number, number] {
     if (choices.length === 0) return [-1, -1];
 
     // First selection

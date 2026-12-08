@@ -403,6 +403,21 @@ export class Item extends Card {
     return [this.def.ability1Effect ?? "", this.def.ability1Amount ?? ""];
   }
 
+  /** Top ability = the card's effect. Lets Seek, Atium Duel etc. use an Item
+   *  sitting in the market or trash. Self-referencing parts (top-deck /
+   *  eliminate this card) only apply when played from hand (Player.playItem). */
+  ability1(player: { resolve(effect: string, amount: string): void }) {
+    const [effect, amount] = this.effect;
+    if (effect) player.resolve(effect, amount);
+  }
+
+  /** Same index layout as Action.data so card-rating code that reads
+   *  data[3]/data[4] (ability 1) works for Items too. */
+  get data(): string[] {
+    const [effect, amount] = this.effect;
+    return [this.name, String(this.cost), String(this.metal), effect, amount, "", "", "", "", "", "", "", ""];
+  }
+
   override toJSON() {
     const [effect, amount] = this.effect;
     return {
@@ -412,6 +427,9 @@ export class Item extends Card {
     };
   }
 }
+
+/** Cards whose top ability can be used from the market (Seek). */
+export type Seekable = Action | Item;
 
 // ── Factory ──
 

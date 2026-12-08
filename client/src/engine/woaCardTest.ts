@@ -246,4 +246,70 @@ const useMetal = (c: Action) => (a: GameActionInternal) => a.type === "use_metal
   check("end of turn records allies in play", me.woa.alliesAtLastTurnEnd.includes(used.id));
 }
 
+// Seek can pick a metal-less Item (its effect is its top ability)
+{
+  const { me, game } = setup();
+  const gold = createCard(WOA_DECK.find((d) => d.name === "Gold")!) as Item;
+  game.market.hand.push(gold);
+  me.seekIn = (_t, _s, choices) => [choices.indexOf(gold), -1];
+  const m0 = me.curMoney;
+  const sought = me.seek(-5); // Seeker
+  check("Seeker can seek an Item", sought === gold && me.curMoney === m0 + 3 && game.market.hand.includes(gold));
+  const seeker = createCard({ cardType: 3, name: "Seeker", cost: 5, metal: 2, health: 4,
+    ability1Effect: "seek", ability1Amount: "-5", ability2Effect: "special16", ability2Amount: "0" }) as Ally;
+  seeker.soughtCardId = gold.id;
+  me.resolveSeekerAbility2(seeker);
+  check("Seeker ability 2 replays the sought Item", me.curMoney === m0 + 6);
+}
+
+// Duralumin "put this card on top of your deck" follows the card
+{
+  const dura = () => createCard(WOA_DECK.find((d) => d.name === "Duralumin")!) as Item;
+  // Seek it from the market → onto my deck, market refills
+  {
+    const { me, game } = setup();
+    const d = dura(); game.market.hand.push(d);
+    const n = game.market.hand.length;
+    me.chooseIn = () => 0; // topdeckSelf
+    me.seekIn = (_t, _s, choices) => [choices.indexOf(d), -1];
+    me.seek(5);
+    check("seeking Duralumin can top-deck it", me.deck.cards[0] === d && !game.market.hand.includes(d) && game.market.hand.length === n);
+  }
+  // Confrontation from the eliminated pile → onto my deck
+  {
+    const { me, game } = setup();
+    const d = dura(); game.market.discard.push(d);
+    me.chooseIn = () => 0;
+    me.confrontationIn = (choices) => choices.indexOf(d);
+    me.special12();
+    check("Confrontation can top-deck Duralumin from the eliminated pile", me.deck.cards[0] === d && !game.market.discard.includes(d));
+  }
+  // Buy + Eliminate → stays eliminated
+  {
+    const { me, game } = setup();
+    const d = dura(); game.market.hand.push(d);
+    me.chooseIn = () => 0;
+    me.training = 8; me.curMoney = 10;
+    act(me, (a) => a.type === "buy_eliminate" && a.card === d);
+    check("Buy + Eliminate Duralumin stays eliminated", game.market.discard.includes(d) && me.deck.cards[0] !== d);
+  }
+}
+
+// Atium Bead / Supply Cache used from the eliminated pile: effect applies, card stays eliminated
+{
+  const { me, game } = setup();
+  const bead = createCard(WOA_DECK.find((d) => d.name === "Atium Bead")!) as Item;
+  const cache = createCard(WOA_DECK.find((d) => d.name === "Supply Cache")!) as Item;
+  game.market.discard.push(bead, cache);
+  me.confrontationIn = (choices) => choices.indexOf(bead);
+  me.special12();
+  me.metalTokens[3] = 2; me.metalTokens[5] = 2;
+  me.confirmIn = () => true; // would eliminate if it were offered
+  me.confrontationIn = (choices) => choices.indexOf(cache);
+  me.special12();
+  check("Atium Bead from eliminated pile: +1 atium, stays eliminated", me.atium === 1 && game.market.discard.includes(bead));
+  check("Supply Cache from eliminated pile: refreshes, stays eliminated",
+    me.metalTokens[3] === 0 && me.metalTokens[5] === 0 && game.market.discard.includes(cache));
+}
+
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

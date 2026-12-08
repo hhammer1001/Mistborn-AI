@@ -12,6 +12,7 @@
 
 import { Player } from "./player";
 import { Card, Action, Ally } from "./card";
+import type { Seekable } from "./card";
 import { PlayerDeck } from "./deck";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
@@ -413,7 +414,7 @@ export class SynergyBotPrime extends Player {
     return riotable[this.rng.nextInt(riotable.length)];
   }
 
-  override seekIn(twice: boolean, _seeker: boolean, choices: Action[]): [number, number] {
+  override seekIn(twice: boolean, _seeker: boolean, choices: Seekable[]): [number, number] {
     if (choices.length === 0) return [-1, -1];
     const choice = this.rng.nextInt(choices.length + 1) - 1;
     let choice2 = -1;
