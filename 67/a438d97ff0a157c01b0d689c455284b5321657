@@ -1,0 +1,29 @@
+client/tsconfig.app.json
+  s_a8b1aaa128e805::t_26ea918af8c232 61,63
+  s_f348860763024f::t_8d49868b7176d6 62
+  s_a8b1aaa128e805::t_2d77518c5fffff 59-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "67a438d97ff0a157c01b0d689c455284b5321657",
+  "prompts": {},
+  "sessions": {
+    "s_a8b1aaa128e805": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a03fca-3f6c-7ec3-8354-a82ad9499f7c",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    },
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
