@@ -1,0 +1,73 @@
+client/src/engine/anvilBot.ts
+  s_27e19c279e301c::t_183fc1f5b3f382 33,635,639-645,858-865
+  s_27e19c279e301c::t_f13e8dce2e23a0 132-136,138-139,625,629,648,845,849,868
+  s_27e19c279e301c::t_2751bc843af0cc 37,112-131,140-142
+  s_27e19c279e301c::t_83915059110d90 137,622-624,626-628,630-634,842-844,846-848,850-854
+  s_27e19c279e301c::t_fb8d3f2f7f34c5 34,636-638,855-857
+  s_27e19c279e301c::t_ced775386dab4c 646,866
+client/src/engine/woaAB.ts
+  s_27e19c279e301c::t_5bc847556129bc 15-16,24,75-77
+  s_27e19c279e301c::t_e4caa95df39f49 25,57-64
+  s_27e19c279e301c::t_4f42b7ad711af5 1-14,17-23,26-34,36-53,78,82-129
+  s_27e19c279e301c::t_9d106d8618470c 35,65-72
+  s_27e19c279e301c::t_a6092b6657ba34 54-56,73-74,79-81
+client/src/engine/data/value_weights_woa.json
+  s_27e19c279e301c::t_85ed15be1903ca 1
+client/src/engine/anvilWoaHooks.ts
+  s_27e19c279e301c::t_50671339914d51 1-96,104-113,140-168
+  s_27e19c279e301c::t_fb8d3f2f7f34c5 97-103,125-137
+  s_27e19c279e301c::t_183fc1f5b3f382 114-124,138-139
+client/src/engine/woaExplore.ts
+  s_27e19c279e301c::t_0dae5f144183e8 1-54,57,59-72
+  s_27e19c279e301c::t_7154a6fe404132 55-56
+  s_27e19c279e301c::t_94639da449fb7e 58
+client/src/engine/data/woa_explore/fitlev.py
+  s_27e19c279e301c::t_701e7e835ffd0b 5-6,8,10-31
+  s_27e19c279e301c::t_3bf916875ec357 1-4,7,9,32
+client/src/engine/valueTrain.ts
+  s_27e19c279e301c::t_a86d08052dfd73 20-22
+  s_27e19c279e301c::t_8b0d0351fc0724 38,40,77,279
+client/src/engine/anvilBench.ts
+  s_27e19c279e301c::t_44668f3f26ee17 116-118,135-136
+client/src/engine/squashBot.ts
+  s_27e19c279e301c::t_183fc1f5b3f382 19,318-320
+  s_27e19c279e301c::t_c2bcb7ff16fe63 278,316-317
+client/src/engine/data/woa_explore/sumab.py
+  s_27e19c279e301c::t_701e7e835ffd0b 2-12
+  s_27e19c279e301c::t_3bf916875ec357 1
+client/src/engine/squashBotEval.ts
+  s_27e19c279e301c::t_c2bcb7ff16fe63 9,395-423,569,573-592,594,749-758,760-764,769-774,776-777,779-791,794-795,808-838,1459,1461-1463,1470-1473,1530-1546,1570,1573
+  s_27e19c279e301c::t_fc5f202b6f0c70 570-572
+client/tsconfig.app.json
+  s_27e19c279e301c::t_94639da449fb7e 63-65
+client/src/engine/valueModel.ts
+  s_27e19c279e301c::t_2b198134f7c355 24,155,162-180,184-186
+client/src/engine/valueDataGen.ts
+  s_27e19c279e301c::t_a86d08052dfd73 49-52,124
+client/src/engine/data/woa_explore/woaFit.py
+  s_27e19c279e301c::t_c961dd75c8642e 1-63
+client/src/engine/data/woa_explore/fitbin.py
+  s_27e19c279e301c::t_3bf916875ec357 1-2
+  s_27e19c279e301c::t_701e7e835ffd0b 3-20
+client/src/engine/BOT_NOTES.md
+  s_27e19c279e301c::t_e2ded4a5e096cc 1576-1654
+client/src/engine/data/anvil_woa_policy.json
+  s_27e19c279e301c::t_2751bc843af0cc 1
+  s_27e19c279e301c::t_a86d08052dfd73 2-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c4a1ca3cc165cb61ad655328d0c8ba07a1d74597",
+  "prompts": {},
+  "sessions": {
+    "s_27e19c279e301c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946e2e18-2ac6-4207-a54d-ebc0b4cbd0d0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
