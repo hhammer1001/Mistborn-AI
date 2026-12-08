@@ -1,0 +1,130 @@
+client/src/engine/woaCardTest.ts
+  s_f348860763024f::t_65c4b1d13e94b6 196-199
+  s_f348860763024f::t_f97584a3f58c45 98
+  s_f348860763024f::t_a634e82a01bc1b 1-97,99-195,200-209,230
+  s_f348860763024f::t_ddbaae3042c6b7 210-229
+client/src/hooks/useMultiplayerGame.ts
+  s_f348860763024f::t_21dc0baafbc065 71,82
+client/src/engine/gameSnapshot.ts
+  s_f348860763024f::t_7a1d9469280424 20,49,122,195
+client/src/App.tsx
+  s_f348860763024f::t_21dc0baafbc065 40,206,225-226,244-245,253,270,299,307,321
+  s_f348860763024f::t_860f2cdc0c55dd 452
+client/src/types/game.ts
+  s_f348860763024f::t_0e8533493bdda2 53-56
+  s_f348860763024f::t_6e60c4e5ae1d8e 4,19-26
+client/src/engine/squashBotEval.ts
+  s_f348860763024f::t_91131ad0fa9473 695,697-698,700-717
+  s_f348860763024f::t_1a580bc189985c 696,699
+client/src/engine/data/woaDeck.ts
+  s_f348860763024f::t_14e918d656498e 1-307
+client/src/components/Hand.tsx
+  s_f348860763024f::t_b7d6110551357f 137-140,142-143,305-307,309-310,394-397
+  s_f348860763024f::t_0e8533493bdda2 461-473
+client/src/components/MenuStages.tsx
+  s_f348860763024f::t_21dc0baafbc065 134-141
+client/src/components/RewardIcon.tsx
+  s_f348860763024f::t_9cb0e26052043a 24
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_00003e64c69bc8 287-326,356-364
+  s_f348860763024f::t_4a18d23919886d 327-355
+client/src/lib/instantdb.ts
+  s_f348860763024f::t_21dc0baafbc065 71
+client/src/lib/matchLog.ts
+  s_f348860763024f::t_21dc0baafbc065 185-186
+client/src/engine/prompt.ts
+  s_f348860763024f::t_4a18d23919886d 18-20,22,28
+client/src/data/abilityText.ts
+  s_f348860763024f::t_43ae7f33a8e7aa 63-69,81
+  s_f348860763024f::t_6e60c4e5ae1d8e 19-28,170,182-184
+client/src/engine/player.ts
+  s_f348860763024f::t_71c7d84f988a4e 1320-1322
+  s_f348860763024f::t_848cf2a80d7253 232,973-975,1284-1299,1310-1315,1472,1509,1607,1650
+  s_f348860763024f::t_4a18d23919886d 456,471,981,1145,1154
+  s_f348860763024f::t_2fc40bedb780f2 279,295-304,1790-1794
+  s_f348860763024f::t_fc01043f62f614 1-2,79,133-134,197-231,233-234,341,482-494,496-502,508-518,591
+  s_f348860763024f::t_d7d7c2ac718a60 3,662,809,828,927,1411-1416,1446,1478-1479,1546-1548,1569-1571,1575,1593,1598,1640,1656,1664-1667,1738-1739
+  s_f348860763024f::t_36c15d622eb00c 389-394
+  s_f348860763024f::t_a98f434783cc58 1252-1257,1261,1270-1271,1303-1307,1318-1319
+  s_f348860763024f::t_23df4eee92ed51 401-455,457-470,472-479,931-972,976-980,982-1144,1146-1153,1155-1251,1258-1260,1262-1269,1272-1283,1300-1302,1308-1309,1317,1323-1342
+  s_f348860763024f::t_e249db729e5981 1343,1353-1382,1530-1531
+  s_f348860763024f::t_61232447643b03 1316
+  s_f348860763024f::t_583c4fe7f668cf 1344
+client/src/engine/card.ts
+  s_f348860763024f::t_3345ae951ec5f9 46-47,120-137,198-199,390-415,423
+client/src/components/PastMatchView.tsx
+  s_f348860763024f::t_d05da3aec62ae1 32-33,96
+client/src/instant.schema.ts
+  s_f348860763024f::t_d05da3aec62ae1 79
+client/src/engine/woaOffTurnTest.ts
+  s_f348860763024f::t_f15218a4fee71c 74-75,77
+  s_f348860763024f::t_f0612c31a9c7a5 1-65,67-73,78-80
+  s_f348860763024f::t_87b0ae3659c172 66
+  s_f348860763024f::t_0865c32603d5bb 76
+client/src/engine/game.ts
+  s_f348860763024f::t_4a18d23919886d 21-24
+  s_f348860763024f::t_f3f01b3d2f804d 19-20,96-97,107,120-121,280,305
+client/src/engine/deck.ts
+  s_f348860763024f::t_f3f01b3d2f804d 5,174-180,185,191
+  s_f348860763024f::t_d7d7c2ac718a60 20
+client/src/engine/session.ts
+  s_f348860763024f::t_7a1d9469280424 27,112,271-272,432,490,565,746,861,1012,1588,1654,2131,2141
+  s_f348860763024f::t_e249db729e5981 951,1820
+  s_f348860763024f::t_62e3fdbc6f0334 710-717,1335
+  s_f348860763024f::t_f0612c31a9c7a5 943
+  s_f348860763024f::t_c802917b55d59e 969-971
+  s_f348860763024f::t_a32dabebf818cc 288-296,434,1110-1114,1286,1291,1297-1302,1306-1314,1316-1334,1336-1371,2164
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_d1008128f3168d 1-14,16-35,37-108,118
+  s_f348860763024f::t_30194bbafffad8 15,36
+  s_f348860763024f::t_ddbaae3042c6b7 109-117
+client/src/hooks/useGame.ts
+  s_f348860763024f::t_21dc0baafbc065 364,393
+  s_f348860763024f::t_32e47cffd6c847 45
+  s_f348860763024f::t_860f2cdc0c55dd 801
+client/src/hooks/useMinistryPrefs.ts
+  s_f348860763024f::t_21dc0baafbc065 20-21,30,77-82,86,146
+client/src/engine/woaState.ts
+  s_f348860763024f::t_8481db1150e277 1-56
+client/src/App.css
+  s_f348860763024f::t_b9fc4b38a2510f 6660,6662-6665,6668
+  s_f348860763024f::t_955cd336cc1b30 6656-6659,6661,6666-6667,6669
+  s_f348860763024f::t_9cb0e26052043a 6670-6677
+client/src/data/cardSprites.ts
+  s_f348860763024f::t_6e60c4e5ae1d8e 121-152
+client/src/engine/squashBot.ts
+  s_f348860763024f::t_1d071c706b0d1f 161-162
+  s_f348860763024f::t_ecec4de4fc4a30 7,461-463
+client/src/components/PlayerInfo.tsx
+  s_f348860763024f::t_9cb0e26052043a 214-217
+client/src/components/PromptDialog.tsx
+  s_f348860763024f::t_43ae7f33a8e7aa 3,14-15,117
+client/src/engine/types.ts
+  s_f348860763024f::t_0d4ed2d3a39821 4,21-35,81-82,110-111,145
+client/src/hooks/useMatchHistory.ts
+  s_f348860763024f::t_d05da3aec62ae1 21-22
+client/src/lib/reconstructPostgame.ts
+  s_f348860763024f::t_1df177a1e81c8c 21-22
+client/src/components/CardGallery.tsx
+  s_f348860763024f::t_5889756441e66e 2-10,407-434
+  s_f348860763024f::t_be90075e1565c7 435
+client/src/engine/woaSmoke.ts
+  s_f348860763024f::t_82633db47eb342 1-21,24-91
+  s_f348860763024f::t_65c4b1d13e94b6 22-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "030df2135048fa7ee970f7116e586ddd19eb0640",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
