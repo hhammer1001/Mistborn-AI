@@ -22,7 +22,18 @@ const ICON_MAP: Record<string, { src: string; label: string }> = {
   Pd: { src: "swords",    label: "+Damage" },
   Pm: { src: "coin",      label: "+Money" },
   Bx: { src: "boxing",    label: "Boxing" },
+  // Well of Ascension mission top-tier abilities
+  fadrex:   { src: "cloak_1",  label: "Fadrex City (Permanent): once per turn, pay 2 boxings to train 1" },
+  urteau:   { src: "eliminate_1", label: "Urteau (Permanent): once per turn, when you flare a metal, you may eliminate a card" },
+  well:     { src: "draw_1",   label: "The Well (Permanent): once per turn, discard a card to draw a card" },
+  homeland: { src: "__ally__", label: "The Homeland (One-time): search the Market deck for an Ally and put it into play" },
 };
+
+/** Mission top-tier abilities that are permanent (shown with the P badge). */
+const PERMANENT_PERKS = new Set(["fadrex", "urteau", "well"]);
+/** Mission top-tier abilities (permanent or one-time): the icon stands for
+ *  the ability, so no amount overlay; the tooltip is the printed text. */
+const MISSION_ABILITIES = new Set([...PERMANENT_PERKS, "homeland"]);
 
 /** Icons that have pre-baked number variants (e.g. swords_1.png, coin_2.png) */
 const NUMBERED_VARIANTS: Record<string, number[]> = {
@@ -73,6 +84,19 @@ export function RewardIcon({ code, amount, size = 24, className }: Props) {
     );
   }
 
+  // The Homeland: no ally icon file — a labelled badge like Kill Ally's.
+  if (code === "homeland") {
+    return (
+      <span
+        className={`reward-icon reward-icon-fallback ${className ?? ""}`}
+        style={{ width: size, height: size, fontSize: size * 0.4 }}
+        title={entry.label}
+      >
+        Ally
+      </span>
+    );
+  }
+
   // Special rendering for Kill Ally — red "K" circle
   if (code === "K") {
     return (
@@ -93,14 +117,15 @@ export function RewardIcon({ code, amount, size = 24, className }: Props) {
   // Show numeric overlay when there's an amount but no pre-baked variant
   // Burn icon already has "+1" baked in
   const showOverlay = amount !== undefined && amount > 0 && !hasVariant
-    && !(code === "B" && amount === 1);
-  const isPermanent = code.startsWith("P") && code.length === 2;
+    && !(code === "B" && amount === 1) && !MISSION_ABILITIES.has(code);
+  const isPermanent = (code.startsWith("P") && code.length === 2) || PERMANENT_PERKS.has(code);
   const overlayText = showOverlay ? `${amount}` : null;
   const n = amount ?? 1;
   const permTitle =
     code === "Pm" ? `Gain ${n} money at the start of each turn` :
     code === "Pd" ? `Deal ${n} damage at the start of each turn` :
     code === "Pc" ? `Draw ${n === 1 ? "an extra card" : `${n} extra cards`} when drawing your hand` :
+    MISSION_ABILITIES.has(code) ? entry.label :
     null;
 
   return (

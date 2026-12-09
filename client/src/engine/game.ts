@@ -2,7 +2,7 @@ import { Player, applyStartingHealth } from "./player";
 import { Action, Ally, Card } from "./card";
 import { PlayerDeck, Market } from "./deck";
 import { Mission } from "./mission";
-import { MISSION_TIERS, ALL_MISSION_NAMES, METAL_NAMES } from "./types";
+import { MISSION_TIERS, ALL_MISSION_NAMES, WOA_MISSION_NAMES, METAL_NAMES } from "./types";
 import { Rng, randomSeed, subRng } from "./rng";
 
 export type PlayerFactory = (
@@ -127,8 +127,11 @@ export class Game {
     if (testDeck) {
       this.missionNames = ["Luthadel Garrison", "Keep Venture", "Kredik Shaw"];
     } else {
-      const sortedIndices = this._pickRandomIndices(ALL_MISSION_NAMES.length, 3);
-      this.missionNames = sortedIndices.map((i) => ALL_MISSION_NAMES[i]);
+      // Expansion missions join the pool only when the expansion is on, so
+      // base games draw the same missions from the same seed as before.
+      const pool = woa ? [...ALL_MISSION_NAMES, ...WOA_MISSION_NAMES] : ALL_MISSION_NAMES;
+      const sortedIndices = this._pickRandomIndices(pool.length, 3);
+      this.missionNames = sortedIndices.map((i) => pool[i]);
     }
     this.missions = this.missionNames.map(
       (name) => new Mission(name, this, MISSION_TIERS[name])

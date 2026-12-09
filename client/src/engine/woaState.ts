@@ -33,6 +33,13 @@ export interface WoaTurnState {
   /** Where the Item whose effect is resolving ends up: "stay" leaves it in
    *  the zone it was used from (market / eliminated pile). */
   itemDest: "discard" | "top" | "elim" | "stay";
+  /** Once-per-turn mission perks used this turn (Fadrex City, Urteau, The Well). */
+  fadrexUsed: boolean;
+  /** Game turn (game.turncount) on which Urteau's perk was last used. Its
+   *  "once per turn" spans opponents' turns too (forced flares), so it's
+   *  keyed by turn number rather than a flag reset at this player's turn end. */
+  urteauTurn: number;
+  wellUsed: boolean;
   /** Ally ids in play when this player's previous turn ended. Anything in
    *  play now that isn't listed came into play this turn (discardable while
    *  unused). Set by Player.endTurnCleanup, not reset with the rest. */
@@ -54,6 +61,9 @@ export function freshWoaTurn(): WoaTurnState {
     duelCardIds: [],
     itemDest: "discard",
     alliesAtLastTurnEnd: [],
+    fadrexUsed: false,
+    urteauTurn: -1,
+    wellUsed: false,
   };
 }
 

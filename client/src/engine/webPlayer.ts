@@ -342,6 +342,21 @@ export class WebPlayer extends Player {
     throw new PromptNeeded("forced_flare", options, context, this.turnOrder);
   }
 
+  override offTurnEliminateIn(): number {
+    // In bot lookahead (or clones) predict "skip", as the base player does.
+    if (!this._offTurnPromptsAllowed()) return -1;
+    const resp = this._getQueueResponse("urteau_eliminate");
+    if (resp !== undefined) return Number(resp);
+    const h = this.deck.hand.length;
+    const options: PromptOption[] = [
+      ...this.deck.hand.map((c, i) => ({ index: i, name: c.name, source: "hand", cardId: c.id, card: c.toJSON() })),
+      ...this.deck.discard.map((c, i) => ({ index: i + h, name: c.name, source: "discard", cardId: c.id, card: c.toJSON() })),
+    ];
+    if (options.length === 0) return -1;
+    options.push({ index: -1, name: "Skip", source: "skip" });
+    throw new PromptNeeded("urteau_eliminate", options, "Urteau: you flared a metal — eliminate a card?", this.turnOrder);
+  }
+
   override forcedDiscardIn(context: string): number {
     const hand = this.deck.hand;
     if (hand.length <= 1) return hand.length - 1;

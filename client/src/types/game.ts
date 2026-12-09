@@ -50,6 +50,8 @@ export interface MissionData {
 }
 
 export interface PlayerData {
+  /** Well of Ascension mission perks this player holds (at rank 12). */
+  missionPerks?: { mission: string; used: boolean }[];
   /** Researcher (ongoing): top card of your own deck. Owner perspective only. */
   peekDeckTop?: CardData;
   /** Tracker (ongoing): top card of the Market deck. Owner perspective only. */

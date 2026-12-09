@@ -229,6 +229,8 @@ export function woaChooseAction(
   game: Game,
   select: (as: GameActionInternal[], g: Game) => GameActionInternal,
 ): GameActionInternal {
+  const perk = bot.botMissionPerkAction(actions);
+  if (perk) return perk;
   const items = actions.filter((a) => a.type === "play_item");
   if (items.length === 0) return select(actions, game);
   if (!AnvilWoaHooks.itemTiming) return items[0];

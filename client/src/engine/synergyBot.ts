@@ -55,6 +55,11 @@ const MISSION_RANK = [
   "Pits Of Hathsin",
   "Canton Of Orthodoxy",
   "Skaa Caverns",
+  // Well of Ascension missions (only in expansion games).
+  "Fadrex City",
+  "Urteau",
+  "The Well",
+  "The Homeland",
 ];
 
 /**

@@ -233,6 +233,13 @@ export class Player {
         if ((z === "hand" || z === "market") && this.confirmIn("supply_cache_elim", "Eliminate Supply Cache?")) this.woa.itemDest = "elim";
       },
       elimSelf: () => { this.woa.itemDest = "elim"; },
+      // Well of Ascension missions — top-tier rewards. fadrex / urteau /
+      // well are perks held while at rank 12 (hasMissionPerk); nothing to do
+      // on arrival. homeland is one-time.
+      fadrex: () => { /* perk */ },
+      urteau: () => { /* perk */ },
+      well: () => { /* perk */ },
+      homeland: () => this.homeland(),
     };
   }
 
@@ -298,9 +305,20 @@ export class Player {
    *  cards and never picks play_item, so bots play any Item in hand first;
    *  everything else is the bot's own choice. */
   chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    const perk = this.botMissionPerkAction(actions);
+    if (perk) return perk;
     const item = actions.find((a) => a.type === "play_item");
     if (item) return item;
     return this.selectAction(actions, game);
+  }
+
+  /** Bot policy for once-per-turn mission perks (bots' selectAction never
+   *  scores them): Fadrex City's 2 boxings → 1 training is always taken;
+   *  The Well's discard-and-draw is taken and the bot's own discard choice
+   *  decides whether anything is actually cycled. Shared by every bot's
+   *  chooseAction (Anvil's WoA override calls it too). */
+  botMissionPerkAction(actions: GameActionInternal[]): GameActionInternal | undefined {
+    return actions.find((a) => a.type === "mission_fadrex" || a.type === "mission_well");
   }
 
   assignDamage(game: Game) {
@@ -409,6 +427,7 @@ export class Player {
     switch (kind) {
       // Gains / uses: take the most expensive option.
       case "use_any_ally":
+      case "homeland":
       case "market_ally":
       case "elim_top_cost":
       case "search_ally": {
@@ -466,6 +485,12 @@ export class Player {
       if (count < bestCount) { best = m; bestCount = count; }
     }
     return best;
+  }
+
+  /** Off-turn elimination choice (Urteau on a forced flare). Bots use their
+   *  normal eliminate heuristic; WebPlayer prompts the defender. */
+  offTurnEliminateIn(): number {
+    return this.eliminateIn();
   }
 
   /** Off-turn forced discard: the card this player gives up (index into hand). */
@@ -579,9 +604,11 @@ export class Player {
     );
   }
 
-  eliminate(amount: number) {
+  /** Eliminate up to `amount` cards from hand/discard. `offTurn`: the choice
+   *  is made during an opponent's turn (Urteau on a forced flare). */
+  eliminate(amount: number, offTurn = false) {
     for (let i = 0; i < amount; i++) {
-      const choice = this.eliminateIn();
+      const choice = offTurn ? this.offTurnEliminateIn() : this.eliminateIn();
       if (choice === -1) break;
       const removed = this.deck.eliminate(choice);
       // Record here (single self-deck elimination path) so BOT eliminations
@@ -958,6 +985,25 @@ export class Player {
 
   // ── Well of Ascension effects ──
 
+  /** True while this player is at the top of the named mission (its
+   *  PERMANENT perk is active). */
+  hasMissionPerk(missionName: string): boolean {
+    return this.game.missions.some((m) => m.name === missionName && m.playerRanks[this.turnOrder] >= 12);
+  }
+
+  /** The Homeland (ONE-TIME): search the Market deck for an Ally and put it
+   *  into play, then shuffle the Market deck. */
+  homeland() {
+    const deck = this.game.market.cards;
+    const allies = deck.filter((c): c is Ally => c instanceof Ally);
+    const i = this.pickCardIn("homeland", allies, "The Homeland: choose an Ally from the Market deck to put into play", false);
+    if (i >= 0 && i < allies.length) {
+      deck.splice(deck.indexOf(allies[i]), 1);
+      this._putAllyInPlay(allies[i]);
+    }
+    shuffle(deck, this.game.market.rng);
+  }
+
   opponent(): Player {
     return this.game.players[(this.turnOrder + 1) % this.game.players.length];
   }
@@ -990,6 +1036,21 @@ export class Player {
     this.metalAvailable[provides] += copies;
     this.metalBurned[provides] += copies;
     if (m === 0 && this.hasAlly("Koloss")) this.draw(1);
+    this.urteauOnFlare(false);
+  }
+
+  /** Urteau used this game turn (once per turn, any player's turn). */
+  urteauUsedThisTurn(): boolean {
+    return this.woa.urteauTurn === this.game.turncount;
+  }
+
+  /** Urteau (PERMANENT): once per turn, when you flare a metal — on your
+   *  turn or forced on an opponent's — you may eliminate a card. */
+  urteauOnFlare(offTurn: boolean) {
+    if (this.urteauUsedThisTurn() || !this.hasMissionPerk("Urteau")) return;
+    const before = this.woa.eliminated;
+    this.eliminate(1, offTurn);
+    if (this.woa.eliminated > before) this.woa.urteauTurn = this.game.turncount;
   }
 
   /** An effect of this player forces `target` to flare metal `m` off-turn.
@@ -998,6 +1059,7 @@ export class Player {
     if (target === this || target.metalTokens[m] !== 0) return false;
     target.metalTokens[m] = 2;
     this.woa.oppLoss += 1;
+    target.urteauOnFlare(true);
     // Koloss triggers on any Pewter flare, including forced off-turn ones.
     // Off-turn draws wait for the owner's turn like end-of-turn draws.
     if (m === 0 && target.hasAlly("Koloss")) target.deck.draw(1, target, { deferred: true });
@@ -1533,6 +1595,14 @@ export class Player {
       }
     }
 
+    // Well of Ascension mission perks (once per turn).
+    if (!this.woa.fadrexUsed && this.curBoxings >= 2 && this.hasMissionPerk("Fadrex City")) {
+      actions.push({ type: "mission_fadrex", index: idx++ });
+    }
+    if (!this.woa.wellUsed && this.hasMissionPerk("The Well") && this.discardOptions().length > 0) {
+      actions.push({ type: "mission_well", index: idx++ });
+    }
+
     // Ally abilities (none while an opponent's King locks them out)
     for (const ally of (this.allyAbilitiesBlocked() ? [] : this.allies)) {
       if (ally.available1 && this.metalBurned[ally.metal] > 0) {
@@ -1723,6 +1793,17 @@ export class Player {
         this.playItem(action.card as Item);
         break;
       }
+      case "mission_fadrex": { // Fadrex City: pay 2 boxings, train 1
+        this.woa.fadrexUsed = true;
+        this.curBoxings -= 2;
+        this.train(1);
+        break;
+      }
+      case "mission_well": { // The Well: discard a card to draw a card
+        this.woa.wellUsed = true;
+        this.discardDraw(1);
+        break;
+      }
     }
 
     // Lookahead simulations call performAction directly (not via
@@ -1795,6 +1876,10 @@ export class Player {
         return { type: action.type, code, index: action.index, description: "Use a boxing (1 boxing → 1 money)" };
       case "play_item":
         return { type: action.type, code, index: action.index, description: `Play ${action.card.name}`, cardId: action.card.id };
+      case "mission_fadrex":
+        return { type: action.type, code, index: action.index, description: "Fadrex City: pay 2 boxings to train" };
+      case "mission_well":
+        return { type: action.type, code, index: action.index, description: "The Well: discard a card, draw a card" };
     }
   }
 
@@ -1845,6 +1930,12 @@ export class Player {
       ability1metal: this.ability1metal,
       ability1effect: this.ability1effect,
       ability1amount: this.ability1amount,
+      // Well of Ascension mission perks held (rank 12) and this turn's use.
+      missionPerks: [
+        ...(this.hasMissionPerk("Fadrex City") ? [{ mission: "Fadrex City", used: this.woa.fadrexUsed }] : []),
+        ...(this.hasMissionPerk("The Well") ? [{ mission: "The Well", used: this.woa.wellUsed }] : []),
+        ...(this.hasMissionPerk("Urteau") ? [{ mission: "Urteau", used: this.urteauUsedThisTurn() }] : []),
+      ],
       // Researcher / Tracker ongoing: the owner may look at these at any time.
       ...(revealHand && this.hasAlly("Researcher") && this.deck.cards[0]
         ? { peekDeckTop: this.deck.cards[0].toJSON() } : {}),

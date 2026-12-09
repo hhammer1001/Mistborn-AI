@@ -346,6 +346,34 @@ export function PlayerInfo({ player, isOpponent, actions, onAction, onCompositeA
               </div>
             );
           })()}
+          {/* Well of Ascension mission perks (once per turn), next to the
+              character abilities. Urteau's perk triggers on flaring, so it
+              has no button. */}
+          {(() => {
+            const perks = (player.missionPerks ?? []).filter((p) => p.mission !== "Urteau");
+            if (perks.length === 0) return null;
+            const fadrex = actions?.find((a) => a.code === 18);
+            const well = actions?.find((a) => a.code === 19);
+            return (
+              <div className="char-abilities mission-perks">
+                {perks.map((p) => {
+                  const isFadrex = p.mission === "Fadrex City";
+                  const act = isFadrex ? fadrex : well;
+                  const label = isFadrex ? "Fadrex: 2 Boxings → Train" : "The Well: Discard → Draw";
+                  if (p.used) return <button key={p.mission} className="action-btn disabled" disabled>{label} (used)</button>;
+                  if (!act) {
+                    const why = isFadrex ? "need 2 boxings" : "nothing to discard";
+                    return <button key={p.mission} className="action-btn disabled" disabled title={why}>{label}</button>;
+                  }
+                  return (
+                    <button key={p.mission} className="action-btn" title={act.description} onClick={() => onAction!(act.index)}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </>
       )}
       {showDiscard && discard && (

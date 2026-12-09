@@ -79,7 +79,9 @@ export type ActionType =
   | "buy_elim_boxings"
   | "buy_boxing"
   | "use_boxing"
-  | "play_item";
+  | "play_item"
+  | "mission_fadrex"
+  | "mission_well";
 
 // Engine-internal action objects (discriminated union).
 // These hold live object references and are used inside the engine only.
@@ -108,7 +110,9 @@ export type GameActionInternal =
   | { type: "buy_elim_boxings"; index: number; card: Card; boxingsCost: number }
   | { type: "buy_boxing"; index: number }
   | { type: "use_boxing"; index: number }
-  | { type: "play_item"; index: number; card: Card };
+  | { type: "play_item"; index: number; card: Card }
+  | { type: "mission_fadrex"; index: number }
+  | { type: "mission_well"; index: number };
 
 // Serialized action for the frontend UI (JSON-safe, no object references)
 export interface SerializedGameAction {
@@ -143,6 +147,8 @@ export const ACTION_TYPE_TO_CODE: Record<ActionType, number> = {
   buy_boxing: 15,
   use_boxing: 16,
   play_item: 17,
+  mission_fadrex: 18,
+  mission_well: 19,
 };
 
 // ── Metal constants ──
@@ -238,7 +244,39 @@ export const MISSION_TIERS: Record<string, MissionTierDef[]> = {
   ],
 };
 
+/** Base-game missions, in the fixed order random mission picks index into
+ *  (keep stable: changing it changes which missions seeded games get). */
 export const ALL_MISSION_NAMES = Object.keys(MISSION_TIERS);
+
+/** Well of Ascension missions. Their top-tier "reward" is the printed
+ *  PERMANENT / ONE-TIME ability: `fadrex`, `urteau` and `well` are perks the
+ *  player holds while at rank 12 (see Player.hasMissionPerk); `homeland`
+ *  resolves once on arrival. Only in the mission pool when the expansion is
+ *  on (Game constructor). */
+export const WOA_MISSION_TIERS: Record<string, MissionTierDef[]> = {
+  "Fadrex City": [
+    { threshold: 4, reward: "M", rewardAmount: 2, firstReward: "Bx", firstRewardAmount: 1 },
+    { threshold: 8, reward: "Bx", rewardAmount: 1, firstReward: "M", firstRewardAmount: 2 },
+    { threshold: 12, reward: "fadrex", rewardAmount: 1, firstReward: "Bx", firstRewardAmount: 1 },
+  ],
+  "Urteau": [
+    { threshold: 5, reward: "C", rewardAmount: 1, firstReward: "C", firstRewardAmount: 1 },
+    { threshold: 9, reward: "C", rewardAmount: 1, firstReward: "C", firstRewardAmount: 1 },
+    { threshold: 12, reward: "urteau", rewardAmount: 1, firstReward: "R", firstRewardAmount: 1 },
+  ],
+  "The Well": [
+    { threshold: 6, reward: "M", rewardAmount: 1, firstReward: "A", firstRewardAmount: 1 },
+    { threshold: 12, reward: "well", rewardAmount: 1, firstReward: "A", firstRewardAmount: 1 },
+  ],
+  "The Homeland": [
+    { threshold: 4, reward: "R", rewardAmount: 1, firstReward: "M", firstRewardAmount: 2 },
+    { threshold: 8, reward: "H", rewardAmount: 2, firstReward: "T", firstRewardAmount: 1 },
+    { threshold: 12, reward: "homeland", rewardAmount: 1, firstReward: "M", firstRewardAmount: 2 },
+  ],
+};
+for (const [name, tiers] of Object.entries(WOA_MISSION_TIERS)) MISSION_TIERS[name] = tiers;
+
+export const WOA_MISSION_NAMES = Object.keys(WOA_MISSION_TIERS);
 
 // ── Training rewards ──
 

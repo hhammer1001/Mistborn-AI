@@ -161,6 +161,8 @@ export class SquashBot extends Player {
       case "use_boxing": return this.scoreUseBoxing(snap);
       // Items are auto-played by Player.chooseAction before scoring runs.
       case "play_item": return 100;
+      // Mission perks are taken by Player.botMissionPerkAction before scoring.
+      case "mission_fadrex": case "mission_well": return 100;
     }
   }
 
