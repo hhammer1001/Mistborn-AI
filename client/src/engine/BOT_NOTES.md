@@ -1765,3 +1765,10 @@ the full deck contents, paired A/B vs current WoA Anvil, n=4800 each:
 The learned per-character ratings appear to already price colour fit;
 burning a card supplies either metal of its pair, which also blunts the
 value of concentrating.
+Follow-up (same day): randomized six-knob experiment (each game independent
+strengths for G, C, CH = character-ability metal pair, AL = matches owned
+allies' metal pairs, D, D2; 42k games per seat). Only AL looked real (seat 1
+slope z +3.2, seat 0 z +1.45); everything else |z| < 2. AL did NOT replicate
+in paired A/B (n=9600): seat 1 AL=2.5 44/37 flips, AL=4 60/54, AL+CH 297/291;
+seat 0 37/38. Colour/Duralumin build-around buying does not move the needle
+for Anvil; not shipped.
