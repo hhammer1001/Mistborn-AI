@@ -110,7 +110,9 @@ function kDelta(seat: keyof AnvilPolicy, character: string, cardName: string): n
 }
 
 // ── Well of Ascension layer ──
-// Learned per-seat rating deltas applied ONLY in WoA games (game.woa). The
+// Learned per-seat rating deltas applied ONLY in WoA games (game.woa). Keys
+// are WoA card names (added to cardRating) and WoA mission names (added to
+// the mission's intrinsic quality, x10 in scoreMissionAdvance). The
 // base rating tables (self-play + analytical) predate the expansion and rate
 // every WoA card ~0, below the buy buffer — without this layer Anvil all but
 // ignores the 37 expansion cards. Base games are untouched by construction.
@@ -668,7 +670,8 @@ export class AnvilFirstBot extends SquashV3Bot {
 
   // ── Heuristic-assumption knobs ──
   protected override scoreMissionAdvance(a: GameActionInternal & { type: "advance_mission" }, s: GameStateSnapshot): number {
-    return super.scoreMissionAdvance(a, s) * kMult("first", this.character, "missionMult") + kAdd("first", this.character, "missionAdd");
+    return super.scoreMissionAdvance(a, s) * kMult("first", this.character, "missionMult") + kAdd("first", this.character, "missionAdd")
+      + woaDelta("first", this, this.game, a.mission.name) * 10;
   }
   protected override scoreUseMetal(a: GameActionInternal & { type: "use_metal" }, s: GameStateSnapshot): number {
     return super.scoreUseMetal(a, s) + kAdd("first", this.character, "useMetalAdd");
@@ -902,7 +905,8 @@ export class AnvilSecondBot extends ZoomBot {
     // commitment > accuracy.
     const commit = ThinningConfig.commitScale * Math.min(a.mission.playerRanks[this.turnOrder], 11);
     return super.scoreMissionAdvance(a, s) * kMult("second", this.character, "missionMult") + kAdd("second", this.character, "missionAdd")
-      + missionRewardBonus(this, this.game, a.mission.name) + commit;
+      + missionRewardBonus(this, this.game, a.mission.name) + commit
+      + woaDelta("second", this, this.game, a.mission.name) * 10;
   }
   protected override scoreUseMetal(a: GameActionInternal & { type: "use_metal" }, s: GameStateSnapshot): number {
     const nextTier = a.card.metalUsed + 1;

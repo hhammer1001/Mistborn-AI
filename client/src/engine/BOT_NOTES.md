@@ -1722,3 +1722,29 @@ flips, z +3.2), seat 0 59.8 -> 60.5% (78/46, z +2.9). Real vs blank now
 positive (112/58, z +4.1) — the ability finally does something for the bot.
 Still a net-negative BUY (dead on most draws), so ratings unchanged; normal
 play neutral (26/24).
+
+### WoA missions (Fadrex City, Urteau, The Well, The Homeland) — 2026-12-09
+
+After the four WoA missions landed (7d93d4b5) the WoA layer still beat plain
+Anvil: seat 1 44.2 -> 51.0% (612/290 flips), seat 0 65.9 -> 66.9% (227/179).
+The new missions had no MISSION_INTRINSIC entry (default 0.5).
+
+**Mission values:** WoA mission names share the per-seat WoA delta table
+(data/anvil_woa_policy.json) and add to the mission's intrinsic quality
+(x10 in scoreMissionAdvance). Learned with a randomized design (each game an
+independent delta in [-1, 1] per mission, 42k games per seat, fit
+win ~ dealt x (a x + c x^2)): The Homeland strongly up (slope +4.1 / +5.5pp
+per unit, z +5 / +7), Fadrex City down (z -4.7 / -6.9), seat 0 also Urteau
+and The Well down. Shipped: second {Fadrex -0.6, Homeland +1.0}, first
+{Fadrex -0.8, Urteau -0.75, Well -0.5, Homeland +1.0}. Paired vs zeros:
+seat 1 +1.3pp (196/134, z +3.4), seat 0 +1.2pp (295/237, z +2.5); Homeland
++2.0 was no better.
+
+**Perks / Homeland pick:** The Homeland puts the ally Anvil rates highest
+into play (was most expensive): seat 1 107/49 flips (z +4.6), seat 0 59/28
+(z +3.3). Perks unchanged (taken first): Fadrex at turn end lost 26/215 —
+boxings get spent first and the training is worth more — and value checks
+on Fadrex / The Well almost never bind (2/0).
+Combined (mission values + Homeland pick) vs the previous WoA Anvil, n=9600
+per seat: seat 1 51.5 -> 54.9% (577/259 flips, z +11.0), seat 0 67.5 ->
+70.5% (701/411, z +8.7). Layer inert in base games (0 flips in 400).

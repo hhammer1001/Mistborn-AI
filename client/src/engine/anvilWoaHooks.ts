@@ -41,6 +41,8 @@ export const AnvilWoaHooks = {
   denyWeight: 0.3,
   /** Supply Cache: eliminate it after use (false = Player default: keep). */
   cacheElim: true,
+  /** The Homeland: the best-rated ally (off = most expensive). */
+  homelandPick: true,
 };
 
 function lowest(cards: Card[], rate: RateFn): number {
@@ -128,6 +130,9 @@ export function woaPickCard(bot: Player, kind: string, cards: Card[], optional: 
       if (!AnvilWoaHooks.effectPicks || !effect) return undefined;
       return Math.max(0, highest(cards, (c) => effect(c) + AnvilWoaHooks.denyWeight * rate(c)));
     }
+    case "homeland":
+      // The Homeland: put the ally Anvil rates highest into play.
+      return AnvilWoaHooks.homelandPick ? Math.max(0, highest(cards, rate)) : undefined;
     case "search_ally":
       return undefined; // default (most expensive) is reasonable
     default:
@@ -229,8 +234,20 @@ export function woaChooseAction(
   game: Game,
   select: (as: GameActionInternal[], g: Game) => GameActionInternal,
 ): GameActionInternal {
+  // Mission perks: the shared default (take them first) measured best —
+  // Fadrex City at turn end lost 26/215 flips (boxings get spent first), and
+  // value checks on Fadrex / The Well almost never bind (2/0 flips).
   const perk = bot.botMissionPerkAction(actions);
   if (perk) return perk;
+  return itemOrSelect(bot, actions, game, select);
+}
+
+function itemOrSelect(
+  bot: Player,
+  actions: GameActionInternal[],
+  game: Game,
+  select: (as: GameActionInternal[], g: Game) => GameActionInternal,
+): GameActionInternal {
   const items = actions.filter((a) => a.type === "play_item");
   if (items.length === 0) return select(actions, game);
   if (!AnvilWoaHooks.itemTiming) return items[0];
