@@ -1748,3 +1748,20 @@ on Fadrex / The Well almost never bind (2/0).
 Combined (mission values + Homeland pick) vs the previous WoA Anvil, n=9600
 per seat: seat 1 51.5 -> 54.9% (577/259 flips, z +11.0), seat 0 67.5 ->
 70.5% (701/411, z +8.7). Layer inert in base games (0 flips in 400).
+
+**Tried, not shipped — colour / Duralumin buy synergy (2026-12-09).** Henry's
+idea: prioritise cards with strong second tiers when the deck holds more of
+that colour (and around Duralumin). All WoA-layer cardRating bonuses using
+the full deck contents, paired A/B vs current WoA Anvil, n=4800 each:
+- G: k x (deck share of the card's metal pair) x (tier-2 value): seat 1
+  k=0.3/0.6/1.2 -> 33/31, 70/62, 119/119 flips; seat 0 k=0.6 -> 48/59.
+- C: flat colour concentration k x share: k=1 70/76, k=3 186/177; the
+  opposite (spread colours, k=-2) 106/135 — concentration is at most
+  weakly better than spreading.
+- D (Duralumin owned -> same-metal two-tier cards; every base two-tier card
+  qualifies, so it can't single out partners): 13/10, 21/18, 38/39.
+- D2 (buy Duralumin when same-metal second tiers are owned): k=0.5 9/10,
+  k=1.5 50/76 (buying it more still loses).
+The learned per-character ratings appear to already price colour fit;
+burning a card supplies either metal of its pair, which also blunts the
+value of concentrating.
