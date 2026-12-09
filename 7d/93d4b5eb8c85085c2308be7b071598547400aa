@@ -1,0 +1,50 @@
+client/src/engine/anvilWoaHooks.ts
+  s_f348860763024f::t_88f6eb565fbdaf 232-233
+client/src/engine/player.ts
+  s_f348860763024f::t_9aeceb8c2e7cef 322,490-495,607-609,611,1039-1053,1062,1937
+  s_f348860763024f::t_88f6eb565fbdaf 308-309,315-321
+  s_f348860763024f::t_508c89f371edee 236-242,430,988-1006,1598-1605,1796-1806,1879-1882
+  s_f348860763024f::t_daffb56d174423 1933-1936,1938
+  s_f348860763024f::t_05c791ad14ff03 323
+client/src/engine/types.ts
+  s_f348860763024f::t_61eb7eff15acf9 82-84,113-115,150-151,247-248,251-279
+  s_f348860763024f::t_24ca656e59d293 280
+client/src/engine/squashBot.ts
+  s_f348860763024f::t_88f6eb565fbdaf 164-165
+client/src/engine/synergyBot.ts
+  s_f348860763024f::t_88f6eb565fbdaf 58-62
+client/src/engine/woaState.ts
+  s_f348860763024f::t_61eb7eff15acf9 36-37,42,64,66
+  s_f348860763024f::t_9aeceb8c2e7cef 38-41,65
+client/src/components/PlayerInfo.tsx
+  s_f348860763024f::t_daffb56d174423 349-376
+client/src/types/game.ts
+  s_f348860763024f::t_daffb56d174423 53-54
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_9aeceb8c2e7cef 345-359
+client/src/engine/woaMissionTest.ts
+  s_f348860763024f::t_1effae676fdc34 1-78,96-122
+  s_f348860763024f::t_9aeceb8c2e7cef 79-95
+client/src/engine/game.ts
+  s_f348860763024f::t_61eb7eff15acf9 5,130-134
+client/src/components/RewardIcon.tsx
+  s_f348860763024f::t_5e0355032c6c10 34-36,87-90,92-99,120,128
+  s_f348860763024f::t_daffb56d174423 25-29,32-33,37,121
+  s_f348860763024f::t_1effae676fdc34 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d93d4b5eb8c85085c2308be7b071598547400aa",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
