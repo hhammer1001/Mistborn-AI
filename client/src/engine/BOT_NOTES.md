@@ -1652,3 +1652,63 @@ Harness env: woaAB `WOA_CONTROL=eval0|vm0`, `WOA_POLICY` / `WOA_POLICY_B`,
 `WOA_RATINGS=0`, `WOA_HOOKS=0`, `WOA_TIMING=0`, `WOA_BASE=1`; anvilBench
 `WOA=1`. Benchmarks predate Henry playing WoA; the live test is his WoA
 games, replayable once the era ladder learns the WoA flag.
+
+### Using the low-tier WoA cards (2026-12-09)
+
+Henry's ask: make Anvil *use* the bottom-ranked WoA cards (Items especially)
+better instead of only avoiding them. Diagnostic per card: force-buy it
+(rating +6) and compare play policies on the same seeds, plus "real vs
+blank" (the card's effect replaced by Money 0). Anvil seat 1 vs SquashV3,
+WoA on, n=3600-4800 pairs per test (harness kept outside the repo).
+
+| card | change | old -> new play when owned | real vs blank after |
+|---|---|---|---|
+| Aluminum | played FIRST (before tokens burn) instead of at turn end; flares while a flare still eliminates (Funding first) and pays for its token (cost 1.5 + 2 x expected future hand use of that metal) | +2.4pp (z +8, then +4) | +0.4pp |
+| Supply Cache | eliminates itself after its refresh (was kept as a dead draw) | +1.1pp (101/46 flips) | positive* |
+| Targeted Silence (+Brass) / Incite Anarchy | pick by the ability's value now (estimateEffectValue), not the most expensive card; +Iron market ally also weighs denial | TS 19/5 flips (z +2.9); IA neutral | — |
+
+*blank also removes the self-elimination, so Supply Cache / Atium Bead
+blanks overstate the gap.
+
+Tried and dropped: Aluminum at turn end (-2pp, 9/102 flips) and cheaper
+flares that only supply metal (-0.5pp: a flared token stays spent);
+Duralumin "hold the burn for a doubled flare" (neutral, 25/25) — flares only
+open up once burn slots are used, so the second copy rarely pays and
+Duralumin stays a dead card for this bot; Electrum stricter discards (hurt
+seat 0); Traverse discard thresholds (0 flips — the choice ~never arises);
+Tracker exchange margins (0-1 flips). Still roughly blank: Duralumin,
+Convince, Bodyguard, Traverse, Tracker.
+
+Re-learned buy ratings with the new play (binary on=4/off=-3, p=0.3, 84k
+games, pooled with r3 = 168k): same picture as cand2 — Aluminum (-2.1pp per
+on, seat 1), Supply Cache (-1.9), Duralumin (-5.5) are still net-negative
+BUYS (a 3-4 cost card that is dead on most draws), so the shipped ratings
+stay. The play changes matter whenever they are owned anyway.
+
+Validation vs current WoA Anvil (ratings unchanged, untouched seeds):
+| test | result |
+|---|---|
+| seat 1, normal play | 50.2% -> 50.9% (n=9600), flips 116/53, z +4.9 |
+| seat 0, normal play | 68.3% -> 68.4%, flips 82/70, z +1.0 |
+| seat 1, low-tier cards force-bought | 43.9% -> 46.8% (n=4800), flips 204/61, z +8.8 |
+Base-game benches bit-identical to HEAD (both seats). `SquashBot.eliminateIn`
+was refactored into `eliminationOrder()` (+ `eliminableCount()`, used by
+Aluminum) with identical picks.
+
+Full-market ranking rerun (every one of the 97 market cards randomly on/off
+at buy rating +-6, P(on)=0.25, 100k WoA games per seat; per-card SE ~0.35pp,
+so mid-table moves are noise). Fits saved locally (gitignored) as
+data/woa_explore/market_rank_{before,newplay}.json. Bottom tier,
+on-effect per seat (seat 1 / seat 0), before -> after:
+| card | seat 1 | seat 0 |
+|---|---|---|
+| Aluminum | -2.37 -> -1.52 | -2.58 -> -1.38 |
+| Supply Cache | -1.94 -> -0.55 | -2.25 -> -1.30 |
+| Atium Bead | -1.00 -> -0.50 | -1.69 -> -0.90 |
+| Bodyguard | -1.47 -> -0.51 | -1.27 -> -0.46 |
+| Electrum | -0.84 -> -1.27 | -1.37 -> -0.81 |
+| Convince | -0.66 -> -1.32 | -1.50 -> -1.88 |
+| Duralumin | -5.36 -> -6.00 | -7.71 -> -7.59 |
+Top of the market (seat 1): Koloss, Terrify, Reinforced Shot, Hostage,
+Ascendant, Maelstrom; seat 0: Steelpush, Hostage, Reinforced Shot, Terrify,
+Ruin. Duralumin is still last by far.

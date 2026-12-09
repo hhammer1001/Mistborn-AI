@@ -12,7 +12,7 @@
 
 import type { Player } from "./player";
 import type { Game } from "./game";
-import { Ally, Funding, Item, type Card } from "./card";
+import { Action, Ally, Funding, Item, type Card } from "./card";
 import type { GameActionInternal } from "./types";
 
 export type RateFn = (c: Card) => number;
@@ -21,10 +21,26 @@ export type RateFn = (c: Card) => number;
 export const AnvilWoaHooks = {
   /** Rating-driven card picks (search_elim, electrum, exchanges). */
   picks: true,
-  /** Defer Supply Cache until metals are spent, Aluminum until turn end. */
+  /** Defer Supply Cache until metals are spent (and, with `aluminum` off,
+   * Aluminum until turn end). */
   itemTiming: true,
   /** Rating margin an exchange must clear to be worth the swap. */
   exchangeMargin: 1.0,
+  /** Aluminum: play it first (before any token is burned) and flare while a
+   * flare still eliminates and pays for its token; off = the old play (turn
+   * end, Player default of one flare). */
+  aluminum: true,
+  /** Aluminum flare cost: fixed part + per expected future hand use of the
+   * metal (a flared token stays spent until refreshed). */
+  aluBase: 1.5,
+  aluDemand: 2.0,
+  /** Incite Anarchy / Targeted Silence +Brass: pick by the ability's value
+   * now (else the most expensive card). */
+  effectPicks: true,
+  /** Incite Anarchy +Iron: weight on denying the opponent the market ally. */
+  denyWeight: 0.3,
+  /** Supply Cache: eliminate it after use (false = Player default: keep). */
+  cacheElim: true,
 };
 
 function lowest(cards: Card[], rate: RateFn): number {
@@ -46,7 +62,7 @@ function highest(cards: Card[], rate: RateFn): number {
 }
 
 /** Returns the pick, or undefined to fall back to the Player default. */
-export function woaPickCard(bot: Player, kind: string, cards: Card[], optional: boolean, rate: RateFn, buffer: number): number | undefined {
+export function woaPickCard(bot: Player, kind: string, cards: Card[], optional: boolean, rate: RateFn, buffer: number, effect?: RateFn): number | undefined {
   if (!AnvilWoaHooks.picks || cards.length === 0) return undefined;
   switch (kind) {
     case "search_elim": {
@@ -102,8 +118,16 @@ export function woaPickCard(bot: Player, kind: string, cards: Card[], optional: 
         return i;
       });
     case "use_any_ally":
-    case "market_ally":
     case "elim_top_cost":
+      // Incite Anarchy / Targeted Silence: the ability actually worth most now.
+      if (!AnvilWoaHooks.effectPicks || !effect) return undefined;
+      return Math.max(0, highest(cards, effect));
+    case "market_ally": {
+      // Incite Anarchy +Iron: the ally is also eliminated, so taking the one
+      // the opponent would want counts too.
+      if (!AnvilWoaHooks.effectPicks || !effect) return undefined;
+      return Math.max(0, highest(cards, (c) => effect(c) + AnvilWoaHooks.denyWeight * rate(c)));
+    }
     case "search_ally":
       return undefined; // default (most expensive) is reasonable
     default:
@@ -137,13 +161,65 @@ export function pickExcludingAllies(bot: Player, choices: Card[], pick: (cs: Car
   return j >= 0 && j < keep.length ? keep[j] : -1;
 }
 
+/** Expected number of cards in a future hand that consume metal `m`
+ * (actions by ability line, allies, the character's ability). */
+export function metalDemand(bot: Player, m: number): number {
+  const all = [...bot.deck.cards, ...bot.deck.hand, ...bot.deck.discard, ...bot.allies];
+  if (all.length === 0) return 0;
+  let uses = 0;
+  for (const c of all) {
+    if (c instanceof Action) {
+      for (let s = 1; s <= c.capacity; s++) if (c.slotMetal(s) === m) { uses++; break; }
+    } else if (c instanceof Ally && c.metal === m) uses++;
+  }
+  const perHand = (uses / all.length) * 5;
+  return perHand + (parseInt(bot.ability1metal, 10) === m && bot.training >= 5 ? 1 : 0);
+}
+
+export interface AluminumCtx {
+  /** Value of having metal m supplied this turn (0 if already available). */
+  unlock: (m: number) => number;
+  /** Value of one elimination now. */
+  perElim: number;
+  /** Cards the bot would still eliminate. */
+  eliminable: number;
+}
+
+/** Aluminum: flare the metal with the best (unlock now + 2 eliminations −
+ * token cost), while that's positive. Called once per flare. */
+export function woaAluminumMetal(bot: Player, metals: number[], ctx: AluminumCtx): number {
+  // Flares that eliminate nothing only buy this turn's metal at the cost of
+  // the token (measured net negative), so stop once nothing is left.
+  if (ctx.eliminable === 0) return -1;
+  const elim = Math.min(2, ctx.eliminable) * ctx.perElim;
+  let best = -1, bestV = 0;
+  for (const m of metals) {
+    const v = ctx.unlock(m) + elim - AnvilWoaHooks.aluBase - AnvilWoaHooks.aluDemand * metalDemand(bot, m);
+    if (v > bestV) { bestV = v; best = m; }
+  }
+  return best;
+}
+
+/** Supply Cache: eliminate it once used? */
+export function woaCacheElim(): boolean | undefined {
+  // A one-shot refresh, then it thins the deck: kept, it's a dead draw on
+  // most turns (eliminating it measured +1.1pp when owned).
+  return AnvilWoaHooks.cacheElim ? true : undefined;
+}
+
 function spentTokens(bot: Player): number {
   let n = 0;
   for (let m = 0; m < 8; m++) if (bot.metalTokens[m] === 2 || bot.metalTokens[m] === 4) n++;
   return n;
 }
 
-const DEFER_TO_END = new Set(["Aluminum"]);
+/** Play order for Items that go now: Duralumin before Aluminum (its flares
+ * then supply two of the metal), Aluminum before the rest. */
+function itemOrder(name: string): number {
+  if (name === "Duralumin") return 0;
+  if (name === "Aluminum") return 1;
+  return 2;
+}
 
 /** Item timing for Anvil's chooseAction. `select` is the bot's own pick
  * over non-item actions. Returns the action to play. */
@@ -157,7 +233,10 @@ export function woaChooseAction(
   if (items.length === 0) return select(actions, game);
   if (!AnvilWoaHooks.itemTiming) return items[0];
   const name = (a: GameActionInternal) => ("card" in a ? a.card.name : "");
-  const now = items.find((a) => name(a) !== "Supply Cache" && !DEFER_TO_END.has(name(a)));
+  const deferToEnd = (n: string) => n === "Aluminum" && !AnvilWoaHooks.aluminum;
+  const now = items
+    .filter((a) => name(a) !== "Supply Cache" && !deferToEnd(name(a)))
+    .sort((a, b) => (AnvilWoaHooks.aluminum ? itemOrder(name(a)) - itemOrder(name(b)) : 0))[0];
   if (now) return now;
   const cache = items.find((a) => name(a) === "Supply Cache");
   if (cache && spentTokens(bot) >= 2) return cache;

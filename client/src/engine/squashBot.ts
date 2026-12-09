@@ -603,19 +603,32 @@ export class SquashBot extends Player {
   }
 
   override eliminateIn(): number {
+    return this.eliminationOrder()[0] ?? -1;
+  }
+
+  /** How many more cards eliminateIn would take right now (an Eliminate N
+   *  stops at the first -1; the deck never drops below 5 cards). */
+  eliminableCount(): number {
+    const size = this.deck.hand.length + this.deck.discard.length + this.deck.cards.length;
+    return Math.max(0, Math.min(this.eliminationOrder().length, size - 5));
+  }
+
+  /** Elimination preference over hand+discard indices, best first. */
+  private eliminationOrder(): number[] {
     const h = this.deck.hand.length;
     const d = this.deck.discard.length;
     const c = this.deck.cards.length;
-    if (d + h + c < 6) return -1;
+    if (d + h + c < 6) return [];
 
     const snap = buildSnapshot(this, this.game, this.evalProfile);
 
     // Prioritize eliminating Funding
+    const order: number[] = [];
     for (let i = 0; i < this.deck.hand.length; i++) {
-      if (this.deck.hand[i] instanceof Funding) return i;
+      if (this.deck.hand[i] instanceof Funding) order.push(i);
     }
     for (let i = 0; i < this.deck.discard.length; i++) {
-      if (this.deck.discard[i] instanceof Funding) return i + h;
+      if (this.deck.discard[i] instanceof Funding) order.push(i + h);
     }
 
     // Eliminate lowest dynamicRating card below buffer.
@@ -627,11 +640,11 @@ export class SquashBot extends Player {
     const deckBloated = (this.deck.hand.length + this.deck.discard.length + this.deck.cards.length) >= 12;
     const candidates = allCards
       .map((card, idx) => ({ idx, card, score: this.cardRating(card, snap) }))
-      .filter((c) => c.score < buffer && (deckBloated || !(c.card instanceof Ally)));
-
-    if (candidates.length === 0) return -1;
-    const worst = candidates.reduce((a, b) => (a.score < b.score ? a : b));
-    return worst.idx;
+      .filter((c) => !(c.card instanceof Funding) && c.score < buffer && (deckBloated || !(c.card instanceof Ally)));
+    // Ties: the later card first (what the old min-reduce returned).
+    candidates.sort((a, b) => a.score - b.score || b.idx - a.idx);
+    for (const x of candidates) order.push(x.idx);
+    return order;
   }
 
   override pullIn(): number {

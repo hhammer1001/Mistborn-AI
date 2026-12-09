@@ -30,8 +30,8 @@ import { SquashV3Bot } from "./squashV3Bot";
 import { SquashV2Bot } from "./squashV2Bot";
 import { ZoomBot } from "./zoomBot";
 import { winProb, valueModelAvailable } from "./valueModel";
-import { dynamicBuffer, buildSnapshot, metalUnlockValue } from "./squashBotEval";
-import { woaPickCard, woaChooseAction, woaDiscipleMetal, pickExcludingAllies } from "./anvilWoaHooks";
+import { dynamicBuffer, buildSnapshot, metalUnlockValue, eliminateWeight, drawWeight, estimateEffectValue } from "./squashBotEval";
+import { woaPickCard, woaChooseAction, woaDiscipleMetal, pickExcludingAllies, woaAluminumMetal, woaCacheElim, AnvilWoaHooks } from "./anvilWoaHooks";
 import { snapshotGame, restoreGame } from "./gameSnapshot";
 import committedPolicy from "./data/anvil_policy.json";
 import committedWoaPolicy from "./data/anvil_woa_policy.json";
@@ -126,6 +126,22 @@ const woaPolicy: AnvilWoaPolicy = {
 /** Master switch for the WoA layer (A/B harnesses flip it off for the
  * "current Anvil" control). */
 export const AnvilWoa = { enabled: true };
+
+/** Metal-pick hooks shared by both Anvil seats (WoA games only).
+ * undefined = Player default. */
+function woaMetalPick(bot: SquashBot, snap: GameStateSnapshot, kind: string, metals: number[]): number | undefined {
+  if (kind === "disciple") return woaDiscipleMetal(metals, (m) => metalUnlockValue(m, bot, snap));
+  if (kind === "aluminum" && AnvilWoaHooks.aluminum) {
+    const copies = bot.woa.duralumin ? 2 : 1;
+    return woaAluminumMetal(bot, metals, {
+      unlock: (m) => (bot.metalAvailable[m] > 0 ? 0 : metalUnlockValue(m, bot, snap, undefined, copies))
+        + (m === 0 && bot.hasAlly("Koloss") ? drawWeight(snap) : 0),
+      perElim: eliminateWeight(snap),
+      eliminable: bot.eliminableCount(),
+    });
+  }
+  return undefined;
+}
 export function setAnvilWoaRatings(seat: keyof AnvilWoaPolicy, table: Record<string, number>): void {
   woaPolicy[seat] = { ...table };
 }
@@ -628,7 +644,8 @@ export class AnvilFirstBot extends SquashV3Bot {
   override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
     if (woaOn(this, this.game)) {
       const snap = buildSnapshot(this, this.game, this.evalProfile);
-      const pick = woaPickCard(this, kind, cards, optional, (c) => this.cardRating(c, snap), dynamicBuffer(this.character, snap));
+      const pick = woaPickCard(this, kind, cards, optional, (c) => this.cardRating(c, snap), dynamicBuffer(this.character, snap),
+        (c) => estimateEffectValue(c.def.ability1Effect ?? "", c.def.ability1Amount ?? "", snap));
       if (pick !== undefined) return pick;
     }
     return super.pickCardIn(kind, cards, context, optional);
@@ -637,11 +654,12 @@ export class AnvilFirstBot extends SquashV3Bot {
     return pickExcludingAllies(this, choices, (cs) => super.discardIn(cs));
   }
   override metalPickIn(kind: string, metals: number[], context: string, optional: boolean): number {
-    if (kind === "disciple" && woaOn(this, this.game)) {
-      const snap = buildSnapshot(this, this.game, this.evalProfile);
-      return woaDiscipleMetal(metals, (m) => metalUnlockValue(m, this, snap));
-    }
-    return super.metalPickIn(kind, metals, context, optional);
+    const pick = woaOn(this, this.game) ? woaMetalPick(this, buildSnapshot(this, this.game, this.evalProfile), kind, metals) : undefined;
+    return pick ?? super.metalPickIn(kind, metals, context, optional);
+  }
+  override confirmIn(kind: string, context: string): boolean {
+    const yes = kind === "supply_cache_elim" && woaOn(this, this.game) ? woaCacheElim() : undefined;
+    return yes ?? super.confirmIn(kind, context);
   }
 
   protected override cardRating(card: Card, snap: GameStateSnapshot): number {
@@ -848,7 +866,8 @@ export class AnvilSecondBot extends ZoomBot {
   override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
     if (woaOn(this, this.game)) {
       const snap = buildSnapshot(this, this.game, this.evalProfile);
-      const pick = woaPickCard(this, kind, cards, optional, (c) => this.cardRating(c, snap), dynamicBuffer(this.character, snap));
+      const pick = woaPickCard(this, kind, cards, optional, (c) => this.cardRating(c, snap), dynamicBuffer(this.character, snap),
+        (c) => estimateEffectValue(c.def.ability1Effect ?? "", c.def.ability1Amount ?? "", snap));
       if (pick !== undefined) return pick;
     }
     return super.pickCardIn(kind, cards, context, optional);
@@ -857,11 +876,12 @@ export class AnvilSecondBot extends ZoomBot {
     return pickExcludingAllies(this, choices, (cs) => super.discardIn(cs));
   }
   override metalPickIn(kind: string, metals: number[], context: string, optional: boolean): number {
-    if (kind === "disciple" && woaOn(this, this.game)) {
-      const snap = buildSnapshot(this, this.game, this.evalProfile);
-      return woaDiscipleMetal(metals, (m) => metalUnlockValue(m, this, snap));
-    }
-    return super.metalPickIn(kind, metals, context, optional);
+    const pick = woaOn(this, this.game) ? woaMetalPick(this, buildSnapshot(this, this.game, this.evalProfile), kind, metals) : undefined;
+    return pick ?? super.metalPickIn(kind, metals, context, optional);
+  }
+  override confirmIn(kind: string, context: string): boolean {
+    const yes = kind === "supply_cache_elim" && woaOn(this, this.game) ? woaCacheElim() : undefined;
+    return yes ?? super.confirmIn(kind, context);
   }
 
   protected override cardRating(card: Card, snap: GameStateSnapshot): number {
