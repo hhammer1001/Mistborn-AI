@@ -5,6 +5,7 @@ import { Card } from "./Card";
 import { METAL_ICONS } from "../data/metalIcons";
 import { useHorizontalScroll } from "../hooks/useHorizontalScroll";
 import { copyLabelsForHand, nameWithCopy } from "../utils/copyLabels";
+import { tokenSpends } from "./tokenSpends";
 
 const ATIUM_ICON_SRC = "/cards/atium%20token.png";
 
@@ -360,11 +361,7 @@ function getCompositeActions(
   //    (code 5 exists). Listed last because burning a fresh token is the
   //    cheapest, most-default choice — surface the more consequential
   //    spends (atium, other cards) above it.
-  const burnTokenAction = actions.find((a) => a.code === 5 && a.metalIndex === cardMetal);
-  if (burnTokenAction) {
-    const burnCount = player.metalTokens.slice(0, 8).filter((t) => t === 1).length + player.metalTokens[8];
-    const isFlare = burnCount >= player.burns;
-    const verb = isFlare ? "Flare" : "Burn";
+  for (const { action: tokenAction, isFlare, verb } of tokenSpends(actions, cardMetal)) {
     const metalName = METAL_NAMES[cardMetal];
     const icon = metalIcon(cardMetal);
     composites.push({
@@ -373,8 +370,8 @@ function getCompositeActions(
       metalIcon: icon,
       isFlare,
       title: `${verb} ${metalName} token and add to ${card.name}`,
-      firstActionIndex: burnTokenAction.index,
-      // After burning the token, find the "use metal on card" action (code 4) for any of our card IDs
+      firstActionIndex: tokenAction.index,
+      // After spending the token, find the "use metal on card" action (code 4) for any of our card IDs
       secondMatch: { code: 4, cardIds: allIds },
     });
   }

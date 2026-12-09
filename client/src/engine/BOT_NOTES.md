@@ -1712,3 +1712,13 @@ on-effect per seat (seat 1 / seat 0), before -> after:
 Top of the market (seat 1): Koloss, Terrify, Reinforced Shot, Hostage,
 Ascendant, Maelstrom; seat 0: Steelpush, Hostage, Reinforced Shot, Terrify,
 Ruin. Duralumin is still last by far.
+
+**Duralumin early flare (Henry's ruling, 2026-12-09):** while Duralumin's
+double-flare is active, every unused token offers flare_metal alongside
+burn_metal even with burn slots left (engine rule; UI offers "Flare x2" next
+to "Burn", burn stays the double-click default). Anvil with Duralumin
+force-bought, rule off -> on (same seeds): seat 1 44.0 -> 44.8% (98/58
+flips, z +3.2), seat 0 59.8 -> 60.5% (78/46, z +2.9). Real vs blank now
+positive (112/58, z +4.1) — the ability finally does something for the bot.
+Still a net-negative BUY (dead on most draws), so ratings unchanged; normal
+play neutral (26/24).

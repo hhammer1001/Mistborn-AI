@@ -134,6 +134,22 @@ const useMetal = (c: Action) => (a: GameActionInternal) => a.type === "use_metal
   void game;
 }
 
+// Duralumin: flares offered while burn slots remain (alongside burns)
+{
+  const { me } = setup();
+  me.burns = 2;
+  const flares = () => me.availableActions(me.game).filter((a) => a.type === "flare_metal").length;
+  const before = flares();
+  me.woa.duralumin = true;
+  const acts = me.availableActions(me.game);
+  check("no early flares without Duralumin", before === 0, `flares=${before}`);
+  check("Duralumin: burn AND flare offered per unused token",
+    acts.some((a) => a.type === "burn_metal" && a.metalIndex === 3) && acts.some((a) => a.type === "flare_metal" && a.metalIndex === 3));
+  act(me, (a) => a.type === "flare_metal" && a.metalIndex === 3);
+  check("early flare: 2 copies, burn slot untouched",
+    me.metalAvailable[3] === 2 && me.metalTokens[3] === 4 && me.availableActions(me.game).some((a) => a.type === "burn_metal"));
+}
+
 // Items: Atium Bead eliminates itself; play_item offered
 {
   const { me, game } = setup();

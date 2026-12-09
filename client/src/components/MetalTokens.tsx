@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import type { PlayerData, GameAction } from "../types/game";
 import { METAL_ICONS } from "../data/metalIcons";
 import { MetalChoicePopup } from "./MetalChoicePopup";
+import { tokenSpends } from "./tokenSpends";
 
 const ATIUM_ICON = "/cards/atium%20token.png";
 
@@ -14,6 +15,9 @@ interface Props {
 export function MetalTokens({ player, actions, onAction }: Props) {
   const [showAtiumPopup, setShowAtiumPopup] = useState(false);
   const atiumRef = useRef<HTMLDivElement>(null);
+  // Duralumin: a token that can be burned OR flared asks which.
+  const [spendChoice, setSpendChoice] = useState<number | null>(null);
+  const spendAnchor = useRef<HTMLDivElement | null>(null);
   const burnActions = actions.filter((a) => a.code === 5);
   const atiumActions = actions.filter((a) => a.code === 12);
   const hasAtiumBurn = atiumActions.length > 0 || burnActions.some((a) => a.metalIndex === 8);
@@ -53,17 +57,20 @@ export function MetalTokens({ player, actions, onAction }: Props) {
           const isFlared = token === 2 || token === 4;
           const isBurned = token === 1;
           const src = icons ? (isFlared ? icons.ringed : icons.flat) : "";
-          const burnAction = burnActions.find((a) => a.metalIndex === i);
+          const spends = tokenSpends(actions, i);
           const atiumAction = atiumActions.find((a) => a.metalIndex === i);
-          const isFlareAction = burnAction && !burnAction.description.startsWith("Burn");
+          const isFlareAction = spends.length > 0 && spends.every((sp) => sp.isFlare);
           const available = player.metalAvailable[i];
 
-          const handleClick = () => {
-            if (burnAction) onAction(burnAction.index);
+          const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+            if (spends.length > 1) {
+              spendAnchor.current = e.currentTarget;
+              setSpendChoice(i);
+            } else if (spends.length === 1) onAction(spends[0].action.index);
             else if (atiumAction) onAction(atiumAction.index);
           };
 
-          const clickable = !!(burnAction || atiumAction);
+          const clickable = spends.length > 0 || !!atiumAction;
 
           return (
             <div
@@ -114,6 +121,19 @@ export function MetalTokens({ player, actions, onAction }: Props) {
           </span>
         </div>
       </div>
+
+      {spendChoice !== null && (
+        <MetalChoicePopup
+          title={`${player.metalNames[spendChoice]}: burn or flare?`}
+          anchorRef={spendAnchor}
+          options={tokenSpends(actions, spendChoice).map(({ action, isFlare, verb }) => {
+            const icons = METAL_ICONS[player.metalNames[spendChoice]];
+            return { value: action.index, label: verb, icon: isFlare ? icons?.ringed : icons?.flat };
+          })}
+          onChoose={(index) => setTimeout(() => onAction(index), 0)}
+          onClose={() => setSpendChoice(null)}
+        />
+      )}
 
       {showAtiumPopup && (
         <MetalChoicePopup

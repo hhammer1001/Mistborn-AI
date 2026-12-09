@@ -5,6 +5,7 @@ import { Card } from "./Card";
 import { METAL_ICONS } from "../data/metalIcons";
 import { MetalChoicePopup } from "./MetalChoicePopup";
 import { copyLabelsForHand, nameWithCopy } from "../utils/copyLabels";
+import { tokenSpends } from "./tokenSpends";
 
 const METAL_NAMES = ["pewter", "tin", "bronze", "copper", "zinc", "brass", "iron", "steel", "atium"];
 const ATIUM_ICON = "/cards/atium%20token.png";
@@ -101,13 +102,8 @@ function getCompositeAllyActions(
   const hasAbility2 = ally.available2 && player.metalBurned[metal] === 1;
   if (!hasAbility1 && !hasAbility2) return composites;
 
-  // 1) Burn/Flare a metal TOKEN + ability — unchanged path.
-  const burnTokenAction = actions.find((a) => a.code === 5 && a.metalIndex === metal);
-  if (burnTokenAction) {
-    const burnCount = player.metalTokens.slice(0, 8).filter((t) => t === 1).length + player.metalTokens[8];
-    const isFlare = burnCount >= player.burns;
-    const verb = isFlare ? "Flare" : "Burn";
-
+  // 1) Burn/Flare a metal TOKEN + ability (both under Duralumin).
+  for (const { action: tokenAction, isFlare, verb } of tokenSpends(actions, metal)) {
     if (hasAbility1) {
       composites.push({
         textBefore: `${verb}`,
@@ -115,7 +111,7 @@ function getCompositeAllyActions(
         metalIcon: icon,
         isFlare,
         title: `${verb} ${metalName} and use ${ally.name}'s first ability`,
-        firstActionIndex: burnTokenAction.index,
+        firstActionIndex: tokenAction.index,
         secondMatch: { code: 8, cardIds: [ally.id] },
       });
     }
@@ -126,7 +122,7 @@ function getCompositeAllyActions(
         metalIcon: icon,
         isFlare,
         title: `${verb} ${metalName} and use ${ally.name}'s second ability`,
-        firstActionIndex: burnTokenAction.index,
+        firstActionIndex: tokenAction.index,
         secondMatch: { code: 9, cardIds: [ally.id] },
       });
     }
@@ -292,8 +288,12 @@ function getAllyQuickPlay(
 
   // A metal-choice composite needs an explicit player selection, so it has
   // no safe automatic shortcut.
-  const composite = composites.find((c) => c.secondMatch.code === 8 && !c.metalChoice)
-    ?? composites.find((c) => c.secondMatch.code === 9 && !c.metalChoice);
+  // Prefer a burn over a Duralumin flare when both are offered.
+  const pick = (code: number) => {
+    const ok = composites.filter((c) => c.secondMatch.code === code && !c.metalChoice);
+    return ok.find((c) => !c.isFlare) ?? ok[0];
+  };
+  const composite = pick(8) ?? pick(9);
   return composite
     ? { type: "composite", firstActionIndex: composite.firstActionIndex, secondMatch: composite.secondMatch }
     : null;

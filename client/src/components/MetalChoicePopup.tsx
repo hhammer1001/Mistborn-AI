@@ -5,14 +5,28 @@ import { METAL_ICONS } from "../data/metalIcons";
 const METAL_NAMES = ["pewter", "tin", "bronze", "copper", "zinc", "brass", "iron", "steel", "atium"];
 const ATIUM_ICON = "/cards/atium%20token.png";
 
+export interface ChoiceOption {
+  value: number;
+  label: string;
+  icon?: string;
+}
+
 interface Props {
   title: string;
   anchorRef?: React.RefObject<HTMLElement | null>;
-  onChoose: (metalIndex: number) => void;
+  onChoose: (value: number) => void;
   onClose: () => void;
+  /** Buttons to show; defaults to the nine metals (value = metal index). */
+  options?: ChoiceOption[];
 }
 
-export function MetalChoicePopup({ title, anchorRef, onChoose, onClose }: Props) {
+const METAL_OPTIONS: ChoiceOption[] = METAL_NAMES.map((name, i) => ({
+  value: i,
+  label: name,
+  icon: i < 8 ? METAL_ICONS[name]?.flat : ATIUM_ICON,
+}));
+
+export function MetalChoicePopup({ title, anchorRef, onChoose, onClose, options = METAL_OPTIONS }: Props) {
   const popupRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
@@ -76,20 +90,17 @@ export function MetalChoicePopup({ title, anchorRef, onChoose, onClose }: Props)
     >
       <h3>{title}</h3>
       <div className="metal-choice-grid">
-        {METAL_NAMES.map((name, i) => {
-          const icon = i < 8 ? METAL_ICONS[name]?.flat : ATIUM_ICON;
-          return (
-            <button
-              key={i}
-              className="metal-choice-btn"
-              onClick={() => { onChoose(i); onClose(); }}
-              title={name}
-            >
-              {icon && <img src={icon} alt={name} draggable={false} />}
-              <span>{name}</span>
-            </button>
-          );
-        })}
+        {options.map(({ value, label, icon }) => (
+          <button
+            key={value}
+            className="metal-choice-btn"
+            onClick={() => { onChoose(value); onClose(); }}
+            title={label}
+          >
+            {icon && <img src={icon} alt={label} draggable={false} />}
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

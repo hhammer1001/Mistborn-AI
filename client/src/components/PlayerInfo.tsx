@@ -9,6 +9,7 @@ import { OpponentDetailPopup, CharacterCardPopup } from "./OpponentDetailPopup";
 import { MetalChoicePopup } from "./MetalChoicePopup";
 import { EyeIcon } from "./icons/EyeIcon";
 import { useLongPress, shouldSuppressClick, wasTouchInteraction } from "../hooks/useLongPress";
+import { tokenSpends } from "./tokenSpends";
 
 const METAL_NAMES = ["pewter", "tin", "bronze", "copper", "zinc", "brass", "iron", "steel", "atium"];
 
@@ -269,8 +270,6 @@ export function PlayerInfo({ player, isOpponent, actions, onAction, onCompositeA
           </div>
           {(() => {
             const metal1 = parseInt(player.ability1metal);
-            const burnCount = player.metalTokens.slice(0, 8).filter((t: number) => t === 1).length + player.metalTokens[8];
-            const hasBurns = burnCount < player.burns;
             const showAbility1 = player.training >= 5;
             const showAbility3 = player.training >= 13;
             if (!showAbility1 && !showAbility3) return null;
@@ -280,9 +279,7 @@ export function PlayerInfo({ player, isOpponent, actions, onAction, onCompositeA
                 {showAbility1 && (() => {
                   const ready = charAbilityAction; // code 10 exists = metal already burned & ability unused
                   const used = !player.charAbility1;
-                  const burnAction = actions?.find((a) => a.code === 5 && a.metalIndex === metal1);
-                  const canBurn = !!burnAction;
-                  const isFlare = canBurn && !hasBurns;
+                  const spends = tokenSpends(actions ?? [], metal1);
 
                   if (used) {
                     return <button className="action-btn disabled" disabled>Ability I (used)</button>;
@@ -290,16 +287,16 @@ export function PlayerInfo({ player, isOpponent, actions, onAction, onCompositeA
                   if (ready) {
                     return <button className="action-btn" onClick={() => onAction!(ready.index)}>Use Ability I</button>;
                   }
-                  if (canBurn && onCompositeAction) {
-                    const verb = isFlare ? "Flare" : "Burn";
-                    return (
+                  if (spends.length > 0 && onCompositeAction) {
+                    return spends.map(({ action, isFlare, verb }) => (
                       <button
+                        key={action.index}
                         className={`action-btn${isFlare ? " flare-btn" : ""}`}
-                        onClick={() => onCompositeAction(burnAction!.index, { code: 10 })}
+                        onClick={() => onCompositeAction(action.index, { code: 10 })}
                       >
                         {verb} + Ability I
                       </button>
-                    );
+                    ));
                   }
                   return <button className="action-btn disabled" disabled>Ability I (no metal)</button>;
                 })()}

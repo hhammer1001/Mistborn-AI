@@ -1509,6 +1509,9 @@ export class Player {
       if (this.metalTokens[metal] === 0) {
         if (isBurnSlotAvailable()) {
           actions.push({ type: "burn_metal", index: idx++, metalIndex: metal });
+          // Duralumin (WoA): flares count as two copies this turn and may be
+          // made while burn slots remain (Henry's ruling, 2026-12-09).
+          if (this.woa.duralumin) actions.push({ type: "flare_metal", index: idx++, metalIndex: metal });
         } else {
           actions.push({ type: "flare_metal", index: idx++, metalIndex: metal });
         }
