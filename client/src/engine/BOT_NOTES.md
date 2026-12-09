@@ -1772,3 +1772,22 @@ slope z +3.2, seat 0 z +1.45); everything else |z| < 2. AL did NOT replicate
 in paired A/B (n=9600): seat 1 AL=2.5 44/37 flips, AL=4 60/54, AL+CH 297/291;
 seat 0 37/38. Colour/Duralumin build-around buying does not move the needle
 for Anvil; not shipped.
+
+**Duralumin, everything we could try (2026-12-09).** Anvil seat 1 vs
+SquashV3, WoA, paired n=4800 unless noted. Nothing makes buying it pay.
+- Play (Duralumin force-bought): flare bonus under Duralumin +1 -> 23/68
+  flips, +2.5 -> 22/386 (extra flares cost tokens); fewer flares (-1.5)
+  33/27; burn-hold for the doubled flare 4/5, 5/7. Anvil already flares
+  about right.
+- Partners (real vs blank Duralumin, partner force-bought too): alone
+  89/67, + Aluminum 88/68, + Disciple 91/66, + Koloss 89/65 — the ability is
+  worth ~+0.5pp whatever it's paired with.
+- Buying (vs never buying): all copies -6.3pp; one copy -5.0; one copy
+  before turn 8 -3.7; one copy from turn 10 / 16 -2.4 / -1.7; filler rating
+  1.5 -1.6 (seat 0 -1.2); rating 0.5 ~never bought (10/9).
+- Per character (r3+r5 data, pre early-flare): seat 1 all -2 to -7.5pp;
+  seat 0 Kelsier/Marsh/Shan/Prodigy/Vin ~0 (best Marsh +1.1 +- 0.9).
+- Hypothetical card changes (harness-only): cost 1 still -5.7pp forced /
+  -2.0 filler; +Money 2 still -4.0 / -1.2. "+draw a card" loops forever
+  when the deck is tiny (draws itself back) — would need a once-per-turn
+  wording. The cost is the hand slot, not the price.
