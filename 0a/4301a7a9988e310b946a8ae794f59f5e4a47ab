@@ -1,0 +1,33 @@
+client/src/engine/anvilWoaHooks.ts
+  s_27e19c279e301c::t_cafbcf8281e910 42-43,191-194,204-207,236
+  s_27e19c279e301c::t_500d76a0a0287a 15,32-36,164-190,195-203,208-209,216-222,237-238
+  s_27e19c279e301c::t_1a2a0ad02ebbe9 37-41,65,122-130
+  s_27e19c279e301c::t_6191fc89f1b31b 24-25,29-31
+  s_27e19c279e301c::t_b69cf57e425a57 239
+client/src/engine/squashBot.ts
+  s_27e19c279e301c::t_69335ad6f451fb 606-617,621,626,628,631,643,646-647
+  s_27e19c279e301c::t_1c5e1125f72fb2 644-645
+client/src/engine/BOT_NOTES.md
+  s_27e19c279e301c::t_fad99ecdf664c6 1655-1696
+  s_27e19c279e301c::t_da0b96be638f75 1697-1714
+client/src/engine/anvilBot.ts
+  s_27e19c279e301c::t_cafbcf8281e910 661,883
+  s_27e19c279e301c::t_1a2a0ad02ebbe9 33,647-648,869-870
+  s_27e19c279e301c::t_ca497d3a37e5a5 34,129-144,657-660,662,879-882,884
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0a4301a7a9988e310b946a8ae794f59f5e4a47ab",
+  "prompts": {},
+  "sessions": {
+    "s_27e19c279e301c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946e2e18-2ac6-4207-a54d-ebc0b4cbd0d0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
