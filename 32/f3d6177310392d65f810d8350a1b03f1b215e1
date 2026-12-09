@@ -1,0 +1,27 @@
+client/src/engine/data/anvil_woa_policy.json
+  s_27e19c279e301c::t_25d96b8aa4831d 34-38,72-74
+client/src/engine/BOT_NOTES.md
+  s_27e19c279e301c::t_b6025f624fea44 1725-1747
+  s_27e19c279e301c::t_6f15f880a14f0e 1748-1750
+client/src/engine/anvilWoaHooks.ts
+  s_27e19c279e301c::t_25d96b8aa4831d 45,237-239,242
+  s_27e19c279e301c::t_0e72d80d8f9654 44,133-135,243-250
+client/src/engine/anvilBot.ts
+  s_27e19c279e301c::t_d64c9182ba4a83 113-115,673-674,908-909
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "32f3d6177310392d65f810d8350a1b03f1b215e1",
+  "prompts": {},
+  "sessions": {
+    "s_27e19c279e301c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946e2e18-2ac6-4207-a54d-ebc0b4cbd0d0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
