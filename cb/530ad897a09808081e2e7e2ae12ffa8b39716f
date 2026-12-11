@@ -1,0 +1,21 @@
+client/src/engine/player.ts
+  s_f348860763024f::t_9944f53215bca2 1735,1779
+client/src/engine/woaCardTest.ts
+  s_f348860763024f::t_0dd6cb4118e38d 246-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb530ad897a09808081e2e7e2ae12ffa8b39716f",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
