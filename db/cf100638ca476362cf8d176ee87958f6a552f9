@@ -1,0 +1,27 @@
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_6ea25140a774d5 8-9,120-127,130-147
+  s_f348860763024f::t_ddc4e35274fa10 128-129
+  s_f348860763024f::t_5ba8265ff51ba3 148
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_c335b4141abd72 89,109-110
+client/src/engine/mission.ts
+  s_f348860763024f::t_c335b4141abd72 33-40,47
+client/src/engine/player.ts
+  s_f348860763024f::t_c335b4141abd72 400,611
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dbcf100638ca476362cf8d176ee87958f6a552f9",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
