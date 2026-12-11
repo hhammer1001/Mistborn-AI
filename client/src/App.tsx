@@ -36,7 +36,7 @@ import { useLandsMultiplayerGame } from "./lands/hooks/useLandsMultiplayerGame";
 import { LandsSession } from "./lands/engine/session";
 import type { LandsBotKind } from "./lands/hooks/useLandsGame";
 import { BOT_TYPES, CHARACTERS, RANDOM_ANY, RANDOM_NEW } from "./data/ministrySigils";
-import { EXPANSION_CHARACTERS } from "./engine/types";
+import { BASE_CHARACTERS } from "./engine/types";
 import { loadBotConfig, type BotSetupConfig } from "./hooks/useMinistryPrefs";
 import type { GameState } from "./types/game";
 import { randomSeed } from "./engine/rng";
@@ -55,16 +55,13 @@ type AppMode =
 function pickFrom(pool: readonly string[]): string {
   return pool[Math.floor(Math.random() * pool.length)];
 }
-/** Turn a picker value into a concrete character. Handles the "Random"
- *  sentinels; anything else is already a character and passes through.
+/** Turn a picker value into a concrete character. "Random" rolls from all
+ *  nine characters with the expansion on, or the original five with it off;
+ *  anything else is already a character and passes through.
  *  `avoid` keeps a random roll from mirroring the other seat when it can. */
-function resolveChar(c: string, avoid?: string): string {
-  const pool =
-    c === RANDOM_ANY ? CHARACTERS :
-    c === RANDOM_NEW ? EXPANSION_CHARACTERS :
-    null;
-  if (pool === null && c) return c;
-  const from = pool ?? CHARACTERS;
+function resolveChar(c: string, expansion: boolean, avoid?: string): string {
+  if (c && c !== RANDOM_ANY && c !== RANDOM_NEW) return c;
+  const from = expansion ? CHARACTERS : BASE_CHARACTERS;
   let pick = pickFrom(from);
   if (avoid && from.length > 1) {
     let guard = 0;
@@ -192,8 +189,8 @@ function App() {
   };
 
   const startBot = (cfg: BotSetupConfig, displayName: string, seed?: number) => {
-    const myChar  = resolveChar(cfg.myChar);
-    const oppChar = resolveChar(cfg.oppChar, myChar);
+    const myChar  = resolveChar(cfg.myChar, cfg.woa);
+    const oppChar = resolveChar(cfg.oppChar, cfg.woa, myChar);
     const humanIdentity = {
       profileId: auth.profile?.id ?? "",
       userId:    auth.user?.id ?? "",
@@ -239,10 +236,10 @@ function App() {
         : choice === "guest" ? 1
         : Math.random() < 0.5 ? 0 : 1;
 
-      const hostChar  = resolveChar(lobby.room.hostCharacter);
-      const guestChar = resolveChar(lobby.room.guestCharacter);
       // Online matches use the host's saved expansion setting.
       const woa = loadBotConfig().woa;
+      const hostChar  = resolveChar(lobby.room.hostCharacter, woa);
+      const guestChar = resolveChar(lobby.room.guestCharacter, woa);
 
       const session = new GameSession({
         players: [

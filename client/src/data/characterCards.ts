@@ -30,7 +30,6 @@ export { characterLabel };
 /** Label for anything that can appear in a character dropdown, including the
  *  "Random" sentinels (which aren't characters and have no card of their own). */
 export function characterOptionLabel(value: string): string {
-  if (value === RANDOM_ANY) return "Random";
-  if (value === RANDOM_NEW) return "Random (new only)";
+  if (value === RANDOM_ANY || value === RANDOM_NEW) return "Random";
   return characterLabel(value);
 }

@@ -65,6 +65,8 @@ export { CHARACTERS } from "../engine/types";
 /** Sentinels accepted anywhere a character is chosen. Resolved by
  *  `resolveChar` in App.tsx — never passed to the engine. */
 export const RANDOM_ANY = "Random";
+/** Retired "new characters only" option. Old saved configs and lobby rooms
+ *  may still hold it; it resolves like RANDOM_ANY. */
 export const RANDOM_NEW = "Random (new)";
 
-export const CHARACTER_OPTIONS = [RANDOM_ANY, RANDOM_NEW, ...ENGINE_CHARACTERS] as const;
+export const CHARACTER_OPTIONS = [RANDOM_ANY, ...ENGINE_CHARACTERS] as const;

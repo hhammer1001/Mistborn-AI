@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { BOT_TYPES, VICTORY_TYPES, type BotType, type VictoryType } from "../data/ministrySigils";
+import { BOT_TYPES, VICTORY_TYPES, RANDOM_ANY, RANDOM_NEW, type BotType, type VictoryType } from "../data/ministrySigils";
 
 const KEY_SIGIL          = "ministry.sigil";
 const KEY_FLARED         = "ministry.flared";
@@ -70,6 +70,9 @@ function readJSON<T>(key: string, fallback: T): T {
 /** Migrate older saved configs (pre-multi-option firstPlayer) so existing
  *  localStorage doesn't break. youFirst:bool → firstPlayer:"you"|"bot". */
 function migrateBotConfig(c: BotSetupConfig & { youFirst?: boolean }): BotSetupConfig {
+  // The "Random (new)" character option was retired → plain Random.
+  const char = (v: string) => (v === RANDOM_NEW ? RANDOM_ANY : v);
+  c = { ...c, myChar: char(c.myChar), oppChar: char(c.oppChar) };
   if (c.firstPlayer) return c;
   return { ...c, firstPlayer: c.youFirst ? "you" : "bot" };
 }

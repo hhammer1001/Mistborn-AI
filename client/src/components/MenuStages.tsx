@@ -59,7 +59,7 @@ export function BotSetupView({ config, onBack, onQuickPlay, onStartCustom }: Bot
 
   const previewText = (c: BotSetupConfig) => {
     const preview = (v: string) =>
-      v === RANDOM_ANY ? "random" : v === RANDOM_NEW ? "random new" : v;
+      v === RANDOM_ANY || v === RANDOM_NEW ? "random" : v;
     const self = preview(c.myChar);
     const opp  = preview(c.oppChar);
     const first =
