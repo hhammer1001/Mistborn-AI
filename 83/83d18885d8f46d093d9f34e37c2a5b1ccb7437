@@ -1,0 +1,28 @@
+client/src/data/ministrySigils.ts
+  s_f348860763024f::t_ca394de13965d0 68-69,72
+client/src/hooks/useMinistryPrefs.ts
+  s_f348860763024f::t_ca394de13965d0 2,73-75
+client/src/data/characterCards.ts
+  s_f348860763024f::t_ca394de13965d0 33
+client/src/App.tsx
+  s_f348860763024f::t_ca394de13965d0 39,58-60,62-64,192-193,241
+  s_f348860763024f::t_49e7311fdd898d 242
+client/src/components/MenuStages.tsx
+  s_f348860763024f::t_ca394de13965d0 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8383d18885d8f46d093d9f34e37c2a5b1ccb7437",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
