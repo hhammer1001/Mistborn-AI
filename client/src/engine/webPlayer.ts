@@ -86,7 +86,7 @@ export class WebPlayer extends Player {
     return false;
   }
 
-  override eliminateIn(): number {
+  override eliminateIn(remaining = 1): number {
     const resp = this._getQueueResponse("eliminate");
     if (resp !== undefined) return Number(resp);
 
@@ -106,7 +106,8 @@ export class WebPlayer extends Player {
     }
     if (options.length === 0) return -1;
     options.push({ index: -1, name: "Skip", source: "skip" });
-    throw new PromptNeeded("eliminate", options, "Choose a card to eliminate");
+    throw new PromptNeeded("eliminate", options,
+      remaining > 1 ? `Choose a card to eliminate (up to ${remaining})` : "Choose a card to eliminate");
   }
 
   override pullIn(): number {

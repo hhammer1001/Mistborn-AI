@@ -397,7 +397,7 @@ export class Player {
   senseCheckIn(_card: Action): boolean { return false; }
   killEnemyAllyIn(_allies: Ally[]): number { return -1; }
   cloudAlly(_card: Card, _ally: Ally): boolean { return false; }
-  eliminateIn(): number { return -1; }
+  eliminateIn(_remaining = 1): number { return -1; }
   pullIn(): number { return -1; }
   discardIn(_choices: Card[]): number { return -1; }
   subdueIn(_choices: Card[]): number { return -1; }
@@ -608,7 +608,7 @@ export class Player {
    *  is made during an opponent's turn (Urteau on a forced flare). */
   eliminate(amount: number, offTurn = false) {
     for (let i = 0; i < amount; i++) {
-      const choice = offTurn ? this.offTurnEliminateIn() : this.eliminateIn();
+      const choice = offTurn ? this.offTurnEliminateIn() : this.eliminateIn(amount - i);
       if (choice === -1) break;
       const removed = this.deck.eliminate(choice);
       // Record here (single self-deck elimination path) so BOT eliminations

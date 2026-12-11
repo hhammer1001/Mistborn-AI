@@ -30,13 +30,21 @@ export class Mission {
     if (!winsGame) {
       for (const tier of this.tiers) {
         if (oldRank < tier.threshold && newRank >= tier.threshold) {
+          const first = Math.max(...this.playerRanks) < tier.threshold;
+          // Eliminate tier + eliminate first-place bonus: one "eliminate up
+          // to N" choice, so skipping ends it instead of asking again.
+          if (first && tier.reward === "E" && tier.firstReward === "E") {
+            this.game.players[playerNum].resolve(
+              "E", String(tier.rewardAmount + tier.firstRewardAmount));
+            continue;
+          }
           // Grant tier reward
           this.game.players[playerNum].resolve(
             tier.reward,
             String(tier.rewardAmount)
           );
           // If this player is the first to reach this tier, grant first-player bonus
-          if (Math.max(...this.playerRanks) < tier.threshold) {
+          if (first) {
             this.game.players[playerNum].resolve(
               tier.firstReward,
               String(tier.firstRewardAmount)

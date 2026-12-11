@@ -5,6 +5,8 @@
 import { GameSession } from "./session";
 import { createCard, resetCardIds, type Action } from "./card";
 import { WOA_DECK } from "./data/woaDeck";
+import { Mission } from "./mission";
+import { MISSION_TIERS } from "./types";
 
 let fails = 0;
 const check = (name: string, cond: boolean, detail = "") => {
@@ -113,6 +115,35 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
   const st = play(s, "end_actions");
   if (st.phase === "damage") s.assignDamage(0, -1);
   check("human end of turn resets woa state", me(s).woa.duralumin === false);
+}
+
+// Canton Of Orthodoxy tier reached first: one "eliminate up to 2" prompt;
+// skipping the first pick ends it.
+{
+  const s = newSession();
+  const m = new Mission("Canton Of Orthodoxy", s.game, MISSION_TIERS["Canton Of Orthodoxy"]);
+  s.game.missions[0] = m;
+  m.playerRanks[0] = 4;
+  me(s).curMission = 1;
+  const a = state(s).availableActions.find((x) => x.type === "advance_mission")!;
+  let r = s.playAction(0, a.index) as unknown as State;
+  check("Canton first: one prompt for up to 2", r.prompt?.type === "eliminate" && /up to 2/.test(r.prompt.context), r.prompt?.context);
+  const n0 = s.game.market.discard.length;
+  r = respond(s, r.prompt!, -1);
+  check("skipping ends the elimination", !r.prompt && s.game.market.discard.length === n0, JSON.stringify(r.prompt?.type));
+}
+{
+  const s = newSession();
+  const m = new Mission("Canton Of Orthodoxy", s.game, MISSION_TIERS["Canton Of Orthodoxy"]);
+  s.game.missions[0] = m;
+  m.playerRanks[0] = 4;
+  me(s).curMission = 1;
+  const a = state(s).availableActions.find((x) => x.type === "advance_mission")!;
+  let r = s.playAction(0, a.index) as unknown as State;
+  r = respond(s, r.prompt!, r.prompt!.options[0].index);
+  check("after one pick, asks for the second", r.prompt?.type === "eliminate" && !/up to/.test(r.prompt.context), r.prompt?.context);
+  r = respond(s, r.prompt!, r.prompt!.options[0].index);
+  check("two cards eliminated, then done", !r.prompt && me(s).woa.eliminated === 2);
 }
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
