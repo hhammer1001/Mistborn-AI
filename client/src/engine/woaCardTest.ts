@@ -243,6 +243,20 @@ const useMetal = (c: Action) => (a: GameActionInternal) => a.type === "use_metal
   check("Buy + Eliminate an Item resolves its effect", me.atium === 1 && game.market.discard.includes(bead) && !me.deck.discard.includes(bead));
 }
 
+// Buy + Eliminate counts toward Lead's "cards eliminated this turn"
+{
+  const { me, game } = setup();
+  const bead = createCard(WOA_DECK.find((d) => d.name === "Atium Bead")!) as Item;
+  game.market.hand.push(bead);
+  me.training = 8; me.curMoney = 10;
+  const e0 = me.woa.eliminated;
+  act(me, (a) => a.type === "buy_eliminate" && a.card === bead);
+  check("Buy + Eliminate counts as an elimination this turn", me.woa.eliminated === e0 + 1, `${me.woa.eliminated}`);
+  const m0 = me.curMission;
+  me.resolve("elimToMi", "1");
+  check("Lead ability 2 includes the buy-eliminated card", me.curMission - m0 >= 1);
+}
+
 // Discard effects may take an ally that came into play this turn, unused
 {
   const { me } = setup();

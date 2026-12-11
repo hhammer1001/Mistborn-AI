@@ -1732,6 +1732,7 @@ export class Player {
         this.charAbility2 = false;
         game.market.discard.push(action.card);
         game.market.buy(action.card);
+        this.woa.eliminated += 1; // counts toward Lead's "per card eliminated this turn"
         this.useBoughtEliminated(action.card);
         break;
       }
@@ -1775,6 +1776,7 @@ export class Player {
         this.charAbility2 = false;
         game.market.discard.push(action.card);
         game.market.buy(action.card);
+        this.woa.eliminated += 1; // counts toward Lead's "per card eliminated this turn"
         this.useBoughtEliminated(action.card);
         break;
       }
