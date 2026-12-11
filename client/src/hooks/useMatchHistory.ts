@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { db } from "../lib/instantdb";
 import type { ChronicleEntry } from "../components/MinistrySidebar";
 import type { BotType, VictoryType } from "../data/ministrySigils";
@@ -58,25 +58,61 @@ function formatDate(ts?: number): string {
   return new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
+// Only the columns the history list reads. Each match row also carries its
+// replay (actionLog), activity log and full end-of-game zones; pulling those
+// for every match grew into a payload the server's live query gave up on
+// once history got long, which blanked the list ~30s after load.
+const MATCH_FIELDS = [
+  "kind", "botStrategy", "createdAt", "turnCount", "firstPlayerIndex",
+  "winnerIndex", "victoryType",
+] as const;
+const PLAYER_FIELDS = [
+  "matchId", "playerIndex", "userId", "name", "character",
+  "damage", "mission", "finalDeck",
+] as const;
+
 export function useMatchHistory(userId: string | null): ChronicleEntry[] {
   // Step 1: fetch every matchPlayer row tied to the current user.
   const myRowsQuery = db.useQuery(
-    userId ? { matchPlayers: { $: { where: { userId } } } } : null
+    userId
+      ? { matchPlayers: { $: { where: { userId }, fields: ["matchId"] } } }
+      : null
   );
-  const myRows = (myRowsQuery.data?.matchPlayers ?? []) as PlayerRow[];
 
   // Step 2: pull the corresponding matches + all opposing player rows in one go.
-  const matchIds = useMemo(() => myRows.map((r) => r.matchId), [myRows]);
+  const myRowsData = myRowsQuery.data?.matchPlayers;
+  const matchIds = useMemo(
+    () => (myRowsData ?? []).map((r) => (r as { matchId: string }).matchId),
+    [myRowsData],
+  );
   const detailsQuery = db.useQuery(
     matchIds.length > 0
       ? {
-          matches:      { $: { where: { id:      { $in: matchIds } } } },
-          matchPlayers: { $: { where: { matchId: { $in: matchIds } } } },
+          matches:      { $: { where: { id:      { $in: matchIds } }, fields: [...MATCH_FIELDS] } },
+          matchPlayers: { $: { where: { matchId: { $in: matchIds } }, fields: [...PLAYER_FIELDS] } },
         }
       : null
   );
-  const matches    = (detailsQuery.data?.matches      ?? []) as MatchRow[];
-  const allPlayers = (detailsQuery.data?.matchPlayers ?? []) as PlayerRow[];
+
+  // A failed or reconnecting query reports no data; keep showing the last
+  // good result rather than flashing an empty history.
+  const lastGood = useRef<{ userId: string | null; matches: MatchRow[]; players: PlayerRow[] }>(
+    { userId: null, matches: [], players: [] },
+  );
+  if (myRowsQuery.error) console.error("Match history query failed:", myRowsQuery.error);
+  if (detailsQuery.error) console.error("Match history details query failed:", detailsQuery.error);
+  if (detailsQuery.data) {
+    lastGood.current = {
+      userId,
+      matches: detailsQuery.data.matches as unknown as MatchRow[],
+      players: detailsQuery.data.matchPlayers as unknown as PlayerRow[],
+    };
+  } else if (myRowsQuery.data && matchIds.length === 0) {
+    lastGood.current = { userId, matches: [], players: [] };
+  }
+  const stale = lastGood.current.userId === userId ? lastGood.current : null;
+  const matches    = stale?.matches ?? [];
+  const allPlayers = stale?.players ?? [];
 
   return useMemo<ChronicleEntry[]>(() => {
     if (!userId) return [];
