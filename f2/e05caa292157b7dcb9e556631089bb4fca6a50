@@ -1,0 +1,54 @@
+client/src/App.tsx
+  s_f348860763024f::t_25b7b6eba7232c 732,784
+client/src/types/game.ts
+  s_f348860763024f::t_25b7b6eba7232c 155-156,196-197
+client/src/App.css
+  s_f348860763024f::t_cacbcd287d4b85 1558-1577
+  s_f348860763024f::t_8710f535ee0067 1551
+client/src/engine/mission.ts
+  s_f348860763024f::t_6fc423a649b802 4-6,37-40,42
+client/src/hooks/useMultiplayerGame.ts
+  s_f348860763024f::t_0cb7377de23c28 162,312
+client/src/hooks/useGame.ts
+  s_f348860763024f::t_0cb7377de23c28 3,566,645
+  s_f348860763024f::t_fa44de24298d4e 285-286,485-486,602-607
+client/src/components/DamagePhase.tsx
+  s_f348860763024f::t_25b7b6eba7232c 2,9-10,13,48-55
+client/src/engine/prompt.ts
+  s_f348860763024f::t_6911e4a12b5822 21-24,35-40,46
+client/src/components/PromptDialog.tsx
+  s_f348860763024f::t_cacbcd287d4b85 1,47-49,72-86,92,120,122,126-127,129-132,136,138,140,156,163-171
+  s_f348860763024f::t_0c32c29920a83f 172-173
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_cc6f9969d4ebee 268,272
+  s_f348860763024f::t_6fc423a649b802 218,229
+  s_f348860763024f::t_6911e4a12b5822 18-21,113,115,308-311
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_cc6f9969d4ebee 5,165-220
+  s_f348860763024f::t_092e4c2ec7591d 149-164,221-222
+client/src/engine/session.ts
+  s_f348860763024f::t_203a14abfa59b4 1293-1294,1324-1351
+  s_f348860763024f::t_1cb3416119a70d 260-263,291-293,862,959-962,976,1424-1428,1431-1435
+  s_f348860763024f::t_034f765e0b533c 724,729,1429-1430
+  s_f348860763024f::t_d7af93a8231205 1352-1353,1436
+client/src/engine/player.ts
+  s_f348860763024f::t_203a14abfa59b4 1141,1351
+  s_f348860763024f::t_6fc423a649b802 414
+  s_f348860763024f::t_092e4c2ec7591d 699-700,702
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2e05caa292157b7dcb9e556631089bb4fca6a50",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
