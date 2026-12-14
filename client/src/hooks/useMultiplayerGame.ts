@@ -159,7 +159,7 @@ export function useMultiplayerGame(
           session.advanceAllMission(pi, pending.missionName as string);
           break;
         case "prompt":
-          session.respondToPrompt(pi, pending.promptType as string, pending.value as number);
+          session.respondToPrompt(pi, pending.promptType as string, pending.value as number | number[]);
           break;
         case "damage":
           session.assignDamage(pi, pending.targetIndex as number);
@@ -309,7 +309,7 @@ export function useMultiplayerGame(
   );
 
   const respondToPrompt = useCallback(
-    (promptType: string, value: number) => {
+    (promptType: string, value: number | number[]) => {
       if (myPlayerIndex === null) return;
       if (isHost) {
         _hostAction((s) => s.respondToPrompt(myPlayerIndex, promptType, value));

@@ -1,6 +1,9 @@
 import type { MissionTierDef } from "./types";
 import type { Game } from "./game";
 
+/** Reward codes whose tier + first-place amounts resolve as one combined choice. */
+const MERGED_REWARDS = new Set(["E", "R"]);
+
 export class Mission {
   name: string;
   tiers: MissionTierDef[];
@@ -31,11 +34,12 @@ export class Mission {
       for (const tier of this.tiers) {
         if (oldRank < tier.threshold && newRank >= tier.threshold) {
           const first = Math.max(...this.playerRanks) < tier.threshold;
-          // Eliminate tier + eliminate first-place bonus: one "eliminate up
-          // to N" choice, so skipping ends it instead of asking again.
-          if (first && tier.reward === "E" && tier.firstReward === "E") {
+          // Tier reward + same first-place bonus (Canton eliminations, Skaa
+          // refreshes): resolve as one combined choice, so a skipped
+          // elimination ends it and refreshes come as one "1 of N" run.
+          if (first && tier.reward === tier.firstReward && MERGED_REWARDS.has(tier.reward)) {
             this.game.players[playerNum].resolve(
-              "E", String(tier.rewardAmount + tier.firstRewardAmount));
+              tier.reward, String(tier.rewardAmount + tier.firstRewardAmount));
             continue;
           }
           // Grant tier reward

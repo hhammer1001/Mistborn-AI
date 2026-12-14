@@ -152,6 +152,8 @@ export interface GamePrompt {
   type: string;
   options: PromptOption[];
   context: string;
+  /** Multi-pick: toggle up to `max` cards, then answer with all their ids. */
+  multi?: { max: number };
 }
 
 export interface DamageTarget {
@@ -191,6 +193,8 @@ export interface GameState {
   availableActions: GameAction[];
   damageTargets?: DamageTarget[];
   faceHitBlocked?: boolean;
+  /** Damage phase: End Turn can still be taken back. */
+  canReturnToTurn?: boolean;
   senseCards?: SenseCard[];
   senseMissionName?: string;
   cloudCards?: CloudCard[];

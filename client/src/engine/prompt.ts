@@ -18,6 +18,10 @@ export class PromptNeeded extends Error {
   /** Seat that must answer, when it isn't the player whose action is
    *  resolving — e.g. an opponent's forced flare-or-discard. */
   playerIndex?: number;
+  /** Multi-pick: the same question repeats up to `max` times, Skip ending it
+   *  early. The UI shows it as one toggle list and answers with every picked
+   *  cardId at once (GameSession.respondToPrompt with an array). */
+  multi?: { max: number };
 
   constructor(promptType: string, options: PromptOption[], context = "", playerIndex?: number) {
     super(`Prompt needed: ${promptType}`);
@@ -28,11 +32,18 @@ export class PromptNeeded extends Error {
     this.playerIndex = playerIndex;
   }
 
+  /** Mark as a multi-pick prompt (see `multi`); returns this for chaining. */
+  asMulti(max: number): this {
+    if (max > 1) this.multi = { max };
+    return this;
+  }
+
   toJSON() {
     return {
       type: this.promptType,
       options: this.options,
       context: this.context,
+      ...(this.multi ? { multi: this.multi } : {}),
     };
   }
 }

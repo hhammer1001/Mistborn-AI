@@ -15,6 +15,10 @@ import type { PlayerDeck } from "./deck";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
 
+/** pickCardIn kinds that repeat until Skip with no draw/reveal in between,
+ *  so the UI can collect every pick in one toggle list. */
+const MULTI_PICK_KINDS = new Set(["traverse_discard", "electrum_discard"]);
+
 export class WebPlayer extends Player {
   _promptResponses: Record<string, number | boolean> = {};
   _promptQueues: Record<string, (number | boolean)[]> = {};
@@ -106,8 +110,9 @@ export class WebPlayer extends Player {
     }
     if (options.length === 0) return -1;
     options.push({ index: -1, name: "Skip", source: "skip" });
+    const max = Math.min(remaining, options.length - 1);
     throw new PromptNeeded("eliminate", options,
-      remaining > 1 ? `Choose a card to eliminate (up to ${remaining})` : "Choose a card to eliminate");
+      max > 1 ? `Choose up to ${max} cards to eliminate` : "Choose a card to eliminate").asMulti(max);
   }
 
   override pullIn(): number {
@@ -210,7 +215,7 @@ export class WebPlayer extends Player {
     throw new PromptNeeded("choose", readable, "Choose an effect");
   }
 
-  override refreshIn(): number {
+  override refreshIn(step = 1, total = 1): number {
     const resp = this._getQueueResponse("refresh");
     if (resp !== undefined) return Number(resp);
 
@@ -221,7 +226,7 @@ export class WebPlayer extends Player {
 
     throw new PromptNeeded("refresh",
       flared.map(({ i }) => ({ index: i, metal: this.game.metalCodes[i] })),
-      "Choose a metal to refresh");
+      total > 1 ? `Choose a metal to refresh (${step} of ${total})` : "Choose a metal to refresh");
   }
 
   override pushIn(): number {
@@ -260,11 +265,11 @@ export class WebPlayer extends Player {
       }));
       options.push({ index: -1, name: "Skip", source: "skip" });
       const ctx = twice
-        ? "Pierce: Choose 1st action to use its top ability (pick 2)"
+        ? "Pierce: choose up to 2 actions to use their top abilities (in the order picked)"
         : seeker
         ? "Seek: Choose an action to use and mark as sought"
         : "Seek: Choose an action to use its top ability";
-      throw new PromptNeeded("seek", options, ctx);
+      throw new PromptNeeded("seek", options, ctx).asMulti(twice ? 2 : 1);
     }
     const choice1 = Number(resp1);
 
@@ -300,7 +305,10 @@ export class WebPlayer extends Player {
       index: i, name: c.name, cost: c.cost, cardId: c.id, source: "choice", card: c.toJSON(),
     }));
     if (optional) options.push({ index: -1, name: "Skip", source: "skip" });
-    throw new PromptNeeded(kind, options, context);
+    const e = new PromptNeeded(kind, options, context);
+    // Repeat-until-Skip discards pick any number of the listed cards at once.
+    if (optional && MULTI_PICK_KINDS.has(kind)) e.asMulti(cards.length);
+    throw e;
   }
 
   override amountIn(kind: string, max: number, context: string): number {

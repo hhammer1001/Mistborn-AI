@@ -2,7 +2,7 @@
  *  round-trip through the snapshot/replay prompt mechanism.
  *  Run: npx tsx src/engine/woaSessionTest.ts */
 
-import { GameSession } from "./session";
+import { GameSession, BACK_TO_TURN } from "./session";
 import { createCard, resetCardIds, type Action } from "./card";
 import { WOA_DECK } from "./data/woaDeck";
 import { Mission } from "./mission";
@@ -144,6 +144,80 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
   check("after one pick, asks for the second", r.prompt?.type === "eliminate" && !/up to/.test(r.prompt.context), r.prompt?.context);
   r = respond(s, r.prompt!, r.prompt!.options[0].index);
   check("two cards eliminated, then done", !r.prompt && me(s).woa.eliminated === 2);
+}
+
+// Skaa Caverns tier reached first: the tier + first-place refreshes run as
+// one "1 of 2" / "2 of 2" sequence.
+{
+  const s = newSession();
+  const m = new Mission("Skaa Caverns", s.game, MISSION_TIERS["Skaa Caverns"]);
+  s.game.missions[0] = m;
+  m.playerRanks[0] = 4;
+  me(s).curMission = 1;
+  me(s).metalTokens[1] = 2; me(s).metalTokens[3] = 2; me(s).metalTokens[5] = 2;
+  const a = state(s).availableActions.find((x) => x.type === "advance_mission")!;
+  let r = s.playAction(0, a.index) as unknown as State;
+  check("Skaa first: refresh 1 of 2", r.prompt?.type === "refresh" && /1 of 2/.test(r.prompt.context), r.prompt?.context);
+  r = respond(s, r.prompt!, r.prompt!.options[0].index);
+  check("then refresh 2 of 2", r.prompt?.type === "refresh" && /2 of 2/.test(r.prompt.context), r.prompt?.context);
+  r = respond(s, r.prompt!, r.prompt!.options[0].index);
+  check("two metals refreshed", !r.prompt && me(s).metalTokens.filter((v) => v === 2).length === 1);
+}
+
+// Multi-pick: Canton's "up to 2" answered with both cards at once
+{
+  const s = newSession();
+  const m = new Mission("Canton Of Orthodoxy", s.game, MISSION_TIERS["Canton Of Orthodoxy"]);
+  s.game.missions[0] = m;
+  m.playerRanks[0] = 4;
+  me(s).curMission = 1;
+  const a = state(s).availableActions.find((x) => x.type === "advance_mission")!;
+  let r = s.playAction(0, a.index) as unknown as State & { prompt?: Prompt & { multi?: { max: number } } };
+  check("eliminate prompt is multi-pick, max 2", r.prompt?.multi?.max === 2, JSON.stringify(r.prompt?.multi));
+  const ids = r.prompt!.options.filter((o) => o.index >= 0).slice(0, 2).map((o) => (o as { cardId?: number }).cardId!);
+  r = s.respondToPrompt(0, "eliminate", ids) as unknown as State;
+  const trash = s.game.market.discard.map((c) => c.id);
+  check("both picked cards eliminated in one answer", !r.prompt && ids.every((id) => trash.includes(id)));
+}
+// Multi-pick with one card picked of two: the rest is skipped
+{
+  const s = newSession();
+  const m = new Mission("Canton Of Orthodoxy", s.game, MISSION_TIERS["Canton Of Orthodoxy"]);
+  s.game.missions[0] = m;
+  m.playerRanks[0] = 4;
+  me(s).curMission = 1;
+  const a = state(s).availableActions.find((x) => x.type === "advance_mission")!;
+  let r = s.playAction(0, a.index) as unknown as State;
+  const id = (r.prompt!.options[0] as { cardId?: number }).cardId!;
+  r = s.respondToPrompt(0, "eliminate", [id]) as unknown as State;
+  check("one of two picked: done, one eliminated", !r.prompt && me(s).woa.eliminated === 1);
+}
+// Traverse: discard two in one answer
+{
+  const s = newSession();
+  const t = give(s, "Traverse") as Action;
+  me(s).metalAvailable[6] = 1;
+  const bx0 = me(s).curBoxings;
+  let st = play(s, "use_metal", t.id) as State & { prompt?: Prompt & { multi?: { max: number } } };
+  check("Traverse prompt is multi-pick", (st.prompt?.multi?.max ?? 0) > 1);
+  const ids = st.prompt!.options.filter((o) => o.index >= 0).slice(0, 2).map((o) => (o as { cardId?: number }).cardId!);
+  st = s.respondToPrompt(0, "traverse_discard", ids) as unknown as State;
+  check("Traverse multi: +2 boxings", !st.prompt && me(s).curBoxings === bx0 + 2, `bx=${me(s).curBoxings}`);
+}
+// Damage phase: back to the turn restores it
+{
+  const s = newSession();
+  me(s).curDamage = 3; me(s).curMoney = 5;
+  const hand = me(s).deck.hand.map((c) => c.id).join();
+  let st = play(s, "end_actions") as State & { canReturnToTurn?: boolean };
+  check("damage phase offers back to turn", st.phase === "damage" && st.canReturnToTurn === true, st.phase);
+  st = s.assignDamage(0, BACK_TO_TURN) as unknown as State;
+  check("back to turn: actions phase, money/damage/hand restored",
+    st.phase === "actions" && me(s).curMoney === 5 && me(s).curDamage === 3 &&
+    me(s).deck.hand.map((c) => c.id).join() === hand, st.phase);
+  st = play(s, "end_actions");
+  s.assignDamage(0, -1);
+  check("ending again works", me(s).curDamage === 0 || s.phase !== "damage");
 }
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

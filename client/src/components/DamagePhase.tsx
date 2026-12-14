@@ -1,13 +1,16 @@
 import type { DamageTarget } from "../types/game";
+import { BACK_TO_TURN } from "../engine/session";
 
 interface Props {
   damage: number;
   targets: DamageTarget[];
   faceHitBlocked: boolean;
   onAssign: (targetIndex: number) => void;
+  /** Show "Back to turn" (only until the first damage is assigned). */
+  canReturnToTurn?: boolean;
 }
 
-export function DamagePhase({ damage, targets, faceHitBlocked, onAssign }: Props) {
+export function DamagePhase({ damage, targets, faceHitBlocked, onAssign, canReturnToTurn }: Props) {
   return (
     <div className="damage-phase">
       <h3>Damage Phase</h3>
@@ -42,6 +45,14 @@ export function DamagePhase({ damage, targets, faceHitBlocked, onAssign }: Props
       >
         Deal no damage
       </button>
+      {canReturnToTurn && (
+        <button
+          className="action-btn damage-skip-btn"
+          onClick={() => onAssign(BACK_TO_TURN)}
+        >
+          ← Back to turn
+        </button>
+      )}
     </div>
   );
 }

@@ -729,7 +729,7 @@ function GameBoard({
   resolveSense: (cardIds: number[]) => unknown;
   resolveCloud: (cardIds: number[]) => unknown;
   resolveAllyDefense: (cardId: number) => unknown;
-  respondToPrompt: (type: string, value: number) => unknown;
+  respondToPrompt: (type: string, value: number | number[]) => unknown;
   onMainMenu: () => void;
   onForfeit?: () => void | Promise<void>;
   isMultiplayer?: boolean;
@@ -781,6 +781,7 @@ function GameBoard({
               targets={gameState.damageTargets ?? []}
               faceHitBlocked={gameState.faceHitBlocked ?? false}
               onAssign={(idx) => { if (!loading) assignDamage(idx); }}
+              canReturnToTurn={gameState.canReturnToTurn ?? false}
             />
           ) : (
             <ActionList

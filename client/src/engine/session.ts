@@ -257,6 +257,10 @@ export interface ActionEvent {
 
 // ── GameSession ──
 
+/** assignDamage target: leave the damage phase and return to the actions
+ *  phase as it was before End Turn (only before any damage is assigned). */
+export const BACK_TO_TURN = -3;
+
 export type GamePhase = "actions" | "damage" | "sense_defense" | "cloud_defense" | "ally_defense" | "awaiting_prompt" | "game_over";
 
 export interface GameSessionOpts {
@@ -284,6 +288,9 @@ export class GameSession {
 
   // Prompt / replay state
   private _pending_prompt: PromptNeeded | null = null;
+  /** State just before end_actions, while the damage phase hasn't assigned
+   *  anything yet — lets the player return to their turn. */
+  private _endTurnBack: { snap: GameSnapshot; undoStack: GameSnapshot[] } | null = null;
   private _pending_action_index: number | null = null;
   /** Prompt answers for the action being replayed: [type, value, seat that
    *  answered]. The seat matters for off-turn prompts, where the defender
@@ -714,12 +721,12 @@ export class GameSession {
 
   /** Drop log entries and action events added since `snap` was taken. Works
    *  for single and composite (multi-step) actions uniformly. */
-  private _trimLogsTo(snap: GameSnapshot): void {
+  private _trimLogsTo(snap: GameSnapshot, trimEvents = true): void {
     this._logs[0].length = Math.min(this._logs[0].length, snap.logLengths[0]);
     this._logs[1].length = Math.min(this._logs[1].length, snap.logLengths[1]);
     this._logRead[0] = Math.min(this._logRead[0], this._logs[0].length);
     this._logRead[1] = Math.min(this._logRead[1], this._logs[1].length);
-    this._actionEvents.length = Math.min(this._actionEvents.length, snap.actionEventsLength);
+    if (trimEvents) this._actionEvents.length = Math.min(this._actionEvents.length, snap.actionEventsLength);
   }
 
   // ── Action source name (for logs) ──
@@ -852,6 +859,7 @@ export class GameSession {
 
     if (this.phase === "damage" && this.activePlayer === perspective) {
       state["damageTargets"] = this._getDamageTargets(perspective);
+      state["canReturnToTurn"] = this._endTurnBack !== null;
       const opp = this.players[1 - perspective];
       state["faceHitBlocked"] = opp.allies.some((a) => a.defender);
     }
@@ -948,6 +956,10 @@ export class GameSession {
     // end_actions: session-managed flow (defer cleanUp until after damage phase
     // so the player can still see their hand during damage assignment).
     if (action.type === "end_actions") {
+      // Kept while choosing damage targets so the player can go back to
+      // their turn (assignDamage BACK_TO_TURN) until the first target is hit.
+      const backSnap = this._takeSnapshot();
+      const backUndo = this._undoStack;
       const autoBoxings = p.endActions();
       if (autoBoxings > 0) {
         this._logs[playerIndex].push({
@@ -961,6 +973,7 @@ export class GameSession {
 
       if (p.curDamage > 0) {
         this.phase = "damage";
+        this._endTurnBack = { snap: backSnap, undoStack: backUndo };
       } else {
         this._executeAttackAndTransition(playerIndex);
       }
@@ -1277,7 +1290,8 @@ export class GameSession {
     return this._returnState(playerIndex);
   }
 
-  respondToPrompt(playerIndex: number, promptType: string, value: number | boolean): Record<string, unknown> {
+  respondToPrompt(playerIndex: number, promptType: string, value: number | boolean | number[]): Record<string, unknown> {
+    if (Array.isArray(value)) return this._respondMulti(playerIndex, promptType, value);
     if (playerIndex !== this.activePlayer) return { error: "Not your turn" };
     if (this.phase !== "awaiting_prompt" || !this._pending_prompt) return { error: "No pending prompt" };
     if (promptType !== this._pending_prompt.promptType) {
@@ -1305,6 +1319,36 @@ export class GameSession {
     const action = this._cached_raw[this._pending_action_index];
     this._applyPromptResponses();
     return this._attemptAction(action, actor);
+  }
+
+  /** Answer a multi-pick prompt (PromptNeeded.multi) with every picked card
+   *  at once: each id is fed to the repeating question in turn (mapped to its
+   *  option index at that point, since earlier picks shift indices), then
+   *  Skip ends the sequence if fewer than the maximum were picked. Each step
+   *  goes through respondToPrompt, so the action log replays unchanged. */
+  private _respondMulti(playerIndex: number, promptType: string, cardIds: number[]): Record<string, unknown> {
+    const first = this._pending_prompt;
+    if (!first || first.promptType !== promptType || !first.multi) {
+      return { error: `No multi-pick ${promptType} prompt pending` };
+    }
+    const max = first.multi.max;
+    let picked = 0;
+    let result: Record<string, unknown> | null = null;
+    for (const id of cardIds.slice(0, max)) {
+      const p = this._pending_prompt;
+      if (this.phase !== "awaiting_prompt" || !p || p.promptType !== promptType) break;
+      const opt = p.options.find((o) => o.cardId === id);
+      if (!opt) continue; // no longer a legal pick (e.g. Funding with no money left)
+      result = this.respondToPrompt(playerIndex, promptType, opt.index);
+      if (result.error) return result;
+      picked++;
+    }
+    const p = this._pending_prompt;
+    if (picked < max && this.phase === "awaiting_prompt" && p && p.promptType === promptType
+        && p.options.some((o) => o.index === -1)) {
+      result = this.respondToPrompt(playerIndex, promptType, -1);
+    }
+    return result ?? this._returnState(playerIndex);
   }
 
   /** Load every accumulated prompt answer into the seat that gave it. */
@@ -1376,6 +1420,19 @@ export class GameSession {
     if (this.phase !== "damage") return { error: `Cannot assign damage in phase: ${this.phase}` };
 
     this._pushActionEvent("damage", playerIndex, { targetIndex });
+
+    const back = this._endTurnBack;
+    this._endTurnBack = null;
+    if (targetIndex === BACK_TO_TURN) {
+      if (!back) return { error: "Can't go back to your turn now" };
+      this._restoreSnapshot(back.snap);
+      // Keep the action events (end_actions + this back) so replays re-run them.
+      this._trimLogsTo(back.snap, false);
+      this._undoStack = back.undoStack;
+      this.phase = "actions";
+      this._cached_raw = null;
+      return this._returnState(playerIndex);
+    }
 
     const p = this.players[playerIndex];
     if (targetIndex === -1) {

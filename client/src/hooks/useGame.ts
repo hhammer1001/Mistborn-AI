@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import type { GameState, GameAction, BotLogEntry, PlayerData } from "../types/game";
-import { GameSession, opponentTypeToKind } from "../engine/session";
+import { GameSession, opponentTypeToKind, BACK_TO_TURN } from "../engine/session";
 import { startingHealthForSeat } from "../engine/player";
 import { botLabel } from "../data/ministrySigils";
 import { resetCardIds } from "../engine/card";
@@ -282,6 +282,8 @@ export function useGame() {
   // you need the *current* length within an event handler, before React has
   // flushed pending setRawLog updates. Updated atomically by appendLog().
   const rawLogRef = useRef<LogEntry[]>([]);
+  /** rawLog length when End Turn was pressed (for going back to the turn). */
+  const endTurnLogLen = useRef(0);
 
   /** Append entries to rawLog, updating both the synchronous ref and React
    *  state. Use this everywhere rawLog grows so subsequent code in the same
@@ -480,6 +482,8 @@ export function useGame() {
       // same snapshot is what undo eventually restores — so the tag travels
       // with it and tells us where to slice rawLog back to.
       session.setNextSnapshotData(rawLogRef.current.length);
+      // Going back from the damage phase rolls the log back to here.
+      if (action?.type === "end_actions") endTurnLogLen.current = rawLogRef.current.length;
 
       try {
         const data = session.playAction(0, actionIndex) as SessionResult;
@@ -559,7 +563,7 @@ export function useGame() {
   );
 
   const respondToPrompt = useCallback(
-    (promptType: string, value: number) => {
+    (promptType: string, value: number | number[]) => {
       const session = sessionRef.current;
       if (!session || !gameState) return null;
       setError(null);
@@ -595,6 +599,12 @@ export function useGame() {
       try {
         const data = session.assignDamage(0, targetIndex) as SessionResult;
         if (data.error) { setError(data.error); return null; }
+        if (targetIndex === BACK_TO_TURN) {
+          session.consumeLogDeltas(0);
+          truncateLog(endTurnLogLen.current);
+          setGameState(data as unknown as GameState);
+          return data;
+        }
         const { playerLogDelta, botLogDelta } = session.consumeLogDeltas(0);
 
         const bName = botName.current;
@@ -632,7 +642,7 @@ export function useGame() {
         return null;
       }
     },
-    [gameState, applyBehindBanner, appendLog]
+    [gameState, applyBehindBanner, appendLog, truncateLog]
   );
 
   const resolveSense = useCallback(

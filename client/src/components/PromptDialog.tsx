@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { GamePrompt, GameState, PromptOption, CardData } from "../types/game";
 import { Card } from "./Card";
 import { effectLabel } from "../data/abilityText";
@@ -43,7 +44,9 @@ function optionHighlightColor(
 interface Props {
   prompt: GamePrompt;
   gameState: GameState;
-  onRespond: (promptType: string, value: number) => void;
+  /** A number answers one option; an array of cardIds answers a multi-pick
+   *  prompt (`prompt.multi`) all at once. */
+  onRespond: (promptType: string, value: number | number[]) => void;
 }
 
 /** Find the CardData for a given cardId by searching all visible locations. */
@@ -66,12 +69,27 @@ function findCard(cardId: number, gameState: GameState): CardData | undefined {
 }
 
 export function PromptDialog({ prompt, gameState, onRespond }: Props) {
+  // Multi-pick: cards toggle on/off (picked ones stay visible, glowing
+  // green with a check) and Confirm sends them all.
+  const multiMax = prompt.multi?.max ?? 0;
+  const [picked, setPicked] = useState<number[]>([]);
+  useEffect(() => { setPicked([]); }, [prompt]);
+  const togglePick = (cardId: number) =>
+    setPicked((cur) =>
+      cur.includes(cardId) ? cur.filter((id) => id !== cardId)
+      : cur.length < multiMax ? [...cur, cardId]
+      : cur);
+  const choose = (opt: PromptOption) => {
+    if (multiMax > 0 && opt.cardId !== undefined) togglePick(opt.cardId as number);
+    else onRespond(prompt.type, opt.index);
+  };
+
   // Split card options from other options (skip, effect, metal, etc.)
   const cardOptions = prompt.options.filter(
     (o) => o.cardId !== undefined && o.source !== "skip"
   );
   const otherOptions = prompt.options.filter(
-    (o) => o.cardId === undefined || o.source === "skip"
+    (o) => (o.cardId === undefined || o.source === "skip") && !(multiMax > 0 && o.source === "skip")
   );
 
   const hasCardGrid = cardOptions.length > 0;
@@ -99,21 +117,27 @@ export function PromptDialog({ prompt, gameState, onRespond }: Props) {
                   <button
                     key={opt.index}
                     className="prompt-option-btn"
-                    onClick={() => onRespond(prompt.type, opt.index)}
+                    onClick={() => choose(opt)}
                   >
-                    {optionLabel(opt)}
+                    {picked.includes(opt.cardId as number) ? "✓ " : ""}{optionLabel(opt)}
                   </button>
                 );
               }
+              const isPicked = multiMax > 0 && picked.includes(opt.cardId as number);
+              const full = multiMax > 0 && !isPicked && picked.length >= multiMax;
               return (
-                <div key={opt.index} className="prompt-card-choice">
+                <div
+                  key={opt.index}
+                  className={`prompt-card-choice${isPicked ? " picked" : ""}${full ? " unavailable" : ""}`}
+                >
                   <Card
                     card={card}
                     highlighted
-                    highlightColor={optionHighlightColor(opt, card, prompt, gameState)}
+                    highlightColor={isPicked ? "green" : optionHighlightColor(opt, card, prompt, gameState)}
                     baseWidth={130}
-                    onClick={() => onRespond(prompt.type, opt.index)}
+                    onClick={() => choose(opt)}
                   />
+                  {isPicked && <div className="prompt-card-picked-badge">✓</div>}
                   {opt.source && !["hand", "market", "choice", "info"].includes(opt.source as string) && (
                     <div className="prompt-card-source">{opt.source}</div>
                   )}
@@ -129,11 +153,22 @@ export function PromptDialog({ prompt, gameState, onRespond }: Props) {
               <button
                 key={opt.index}
                 className={`prompt-option-btn${opt.source === "skip" ? " prompt-skip" : ""}`}
-                onClick={() => onRespond(prompt.type, opt.index)}
+                onClick={() => choose(opt)}
               >
                 {optionLabel(opt)}
               </button>
             ))}
+          </div>
+        )}
+
+        {multiMax > 0 && (
+          <div className="prompt-options">
+            <button
+              className={`prompt-option-btn${picked.length === 0 ? " prompt-skip" : ""}`}
+              onClick={() => onRespond(prompt.type, picked)}
+            >
+              {picked.length === 0 ? "Skip" : `Confirm (${picked.length})`}
+            </button>
           </div>
         )}
       </div>

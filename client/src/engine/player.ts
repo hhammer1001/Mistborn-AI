@@ -411,7 +411,7 @@ export class Player {
     const dura = options.indexOf("duralumin");
     return dura >= 0 ? dura / 2 : 0;
   }
-  refreshIn(): number { return 0; }
+  refreshIn(_step = 1, _total = 1): number { return 0; }
   pushIn(): number { return -1; }
   riotIn(_riotable: Ally[]): Ally { return _riotable[0]; }
   seekIn(_twice: boolean, _seeker: boolean, _choices: Seekable[]): [number, number] { return [-1, -1]; }
@@ -696,8 +696,10 @@ export class Player {
     // R rewards can refresh more than one metal. In particular, the first
     // player to reach the top of Skaa Caverns receives R × 8 (all eight
     // non-atium metals), so each refresh must consume one unit of the reward.
+    // Prompt label "k of N": only as many picks as there are flared metals.
+    const total = Math.min(amount, this.metalTokens.filter((v) => v === 2 || v === 4).length);
     for (let i = 0; i < amount; i++) {
-      const choice = this.refreshIn();
+      const choice = this.refreshIn(i + 1, total);
       if (this.metalTokens[choice] === 2) this.metalTokens[choice] = 0;
       if (this.metalTokens[choice] === 4) this.metalTokens[choice] = 3;
     }
@@ -1136,7 +1138,7 @@ export class Player {
     for (;;) {
       const choices = this.discardOptions();
       if (choices.length === 0) return;
-      const i = this.pickCardIn("traverse_discard", choices, "Traverse: discard a card to gain a boxing", true);
+      const i = this.pickCardIn("traverse_discard", choices, "Traverse: discard any number of cards, gaining a boxing for each", true);
       if (i < 0 || i >= choices.length) return;
       this.discardChosen(choices[i]);
       this.curBoxings += 1;
@@ -1346,7 +1348,7 @@ export class Player {
     const top = this.deck.cards.slice(0, n);
     const discards: Card[] = [];
     for (;;) {
-      const i = this.pickCardIn("electrum_discard", top, "Electrum: discard any of your top cards (Skip when done)", true);
+      const i = this.pickCardIn("electrum_discard", top, "Electrum: discard any of your top cards", true);
       if (i < 0 || i >= top.length) break;
       discards.push(...top.splice(i, 1));
     }
