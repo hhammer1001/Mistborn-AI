@@ -112,10 +112,10 @@ export function useMultiplayerGame(
     if (!gameState) return [];
     const entries: LogEntry[] = [];
     for (const entry of gameState.playerLog ?? []) {
-      entries.push({ turn: entry.turn, text: entry.text, isBot: false, card: entry.card, cards: entry.cards, actionType: entry.actionType, metalIndex: entry.metalIndex });
+      entries.push({ turn: entry.turn, text: entry.text, isBot: false, card: entry.card, cards: entry.cards, resolvedCards: entry.resolvedCards, actionType: entry.actionType, metalIndex: entry.metalIndex });
     }
     for (const entry of gameState.botLog ?? []) {
-      entries.push({ turn: entry.turn, text: entry.text, isBot: true, card: entry.card, cards: entry.cards, actionType: entry.actionType, metalIndex: entry.metalIndex });
+      entries.push({ turn: entry.turn, text: entry.text, isBot: true, card: entry.card, cards: entry.cards, resolvedCards: entry.resolvedCards, actionType: entry.actionType, metalIndex: entry.metalIndex });
     }
     entries.push(...recapEntries);
     entries.sort((a, b) => a.turn - b.turn);

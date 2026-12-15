@@ -58,6 +58,10 @@ export class Game {
   seekEvents: Array<{
     playerIndex: number;
     cardName: string;
+    /** Plain JSON of the resolved card so the log popup can show it. */
+    card?: ReturnType<Card["toJSON"]>;
+    /** Source when not a plain seek (e.g. "Atium Duel"). */
+    via?: string;
     before: { health: number; damage: number; money: number; mission: number; training: number };
     after:  { health: number; damage: number; money: number; mission: number; training: number };
   }> = [];

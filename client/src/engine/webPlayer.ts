@@ -20,7 +20,6 @@ import type { GameActionInternal } from "./types";
 const MULTI_PICK_KINDS = new Set(["traverse_discard", "electrum_discard"]);
 
 export class WebPlayer extends Player {
-  _promptResponses: Record<string, number | boolean> = {};
   _promptQueues: Record<string, (number | boolean)[]> = {};
   /** Null until the defender has been prompted for the current advance_mission.
    *  Set by resolveSense before the advance is re-executed, then reset to null
@@ -38,21 +37,17 @@ export class WebPlayer extends Player {
     } else {
       this._promptQueues[promptType] = [value];
     }
-    this._promptResponses[promptType] = value;
   }
 
   clearPromptResponses() {
-    this._promptResponses = {};
     this._promptQueues = {};
   }
 
+  /** Answers replay in the order they were given, so one action can ask the
+   *  same prompt type more than once (e.g. Atium Duel revealing two "choose"
+   *  cards). A single last-value slot made the second ask loop forever. */
   private _getResponse(promptType: string): number | boolean | undefined {
-    const val = this._promptResponses[promptType];
-    if (val !== undefined) {
-      delete this._promptResponses[promptType];
-      return val;
-    }
-    return undefined;
+    return this._getQueueResponse(promptType);
   }
 
   private _getQueueResponse(promptType: string): number | boolean | undefined {

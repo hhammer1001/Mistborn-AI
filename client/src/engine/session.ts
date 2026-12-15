@@ -218,7 +218,14 @@ function diffToText(before: PSnap, after: PSnap): string[] {
 }
 
 import type { CardData } from "../types/game";
-interface LogEntry { turn: number; text: string; card?: CardData; cards?: CardData[]; actionType?: string; metalIndex?: number; afterBotIdx?: number; marketAtTime?: Array<{ name: string; cost: number }>; moneyAtTime?: { money: number; boxings: number }; handAtStart?: string[]; metalTokens?: number[]; metalAvailable?: number[]; deckRemaining?: number; discardCount?: number; drawnCards?: string[] }
+interface LogEntry { turn: number; text: string; card?: CardData; cards?: CardData[]; resolvedCards?: CardData[]; actionType?: string; metalIndex?: number; afterBotIdx?: number; marketAtTime?: Array<{ name: string; cost: number }>; moneyAtTime?: { money: number; boxings: number }; handAtStart?: string[]; metalTokens?: number[]; metalAvailable?: number[]; deckRemaining?: number; discardCount?: number; drawnCards?: string[] }
+
+/** Cards whose top ability ran inside an action (seek, Atium Duel), for the
+ *  log popup to show next to the played card. */
+function resolvedCardsOf(events: Game["seekEvents"], playerIndex: number): CardData[] | undefined {
+  const cards = events.filter((e) => e.playerIndex === playerIndex && e.card).map((e) => e.card as CardData);
+  return cards.length > 0 ? cards : undefined;
+}
 
 // ── Structured action log (for replay + post-game review) ──
 
@@ -795,7 +802,8 @@ export class GameSession {
         if (trainingDelta !== 0) parts.push(`${trainingDelta > 0 ? "+" : ""}${trainingDelta} training`);
         if (parts.length > 0) suffix = `: ${parts.join(", ")}`;
       }
-      this._logs[owner].push({ turn, text: `Used seek on ${event.cardName}${suffix}` });
+      const what = event.via ? `${event.via}: used ${event.cardName}` : `Used seek on ${event.cardName}`;
+      this._logs[owner].push({ turn, text: `${what}${suffix}`, ...(event.card ? { card: event.card as CardData } : {}) });
     }
     this.game.seekEvents = [];
 
@@ -1224,7 +1232,8 @@ export class GameSession {
         // Any card-bearing action (use_metal, burn_card, refresh_metal, ally_ability_*)
         // always logs so the opponent's UI can flash it, regardless of measurable effects.
         const text = effects.length > 0 ? `${source}: ${effects.join(", ")}` : source;
-        log.push({ turn: this.game.turncount, text, card, actionType: action.type, metalIndex });
+        const resolvedCards = resolvedCardsOf(this.game.seekEvents, playerIndex);
+        log.push({ turn: this.game.turncount, text, card, actionType: action.type, metalIndex, ...(resolvedCards ? { resolvedCards } : {}) });
       } else if (metalIndex !== undefined) {
         // Metal-only actions (burn_metal, flare_metal, use_atium). diffToText doesn't
         // track token state, so always log these so the activity log + combiner can see them.
@@ -2103,6 +2112,8 @@ export class GameSession {
       // appears immediately under the bot's "End actions" line.
       const autoBoxings = action.type === "end_actions" ? Math.floor(bot.curMoney / 2) : 0;
       const result = originalPerform(action, g);
+      const resolvedCards = resolvedCardsOf(g.seekEvents.slice(seekStart), bi_captured);
+      if (resolvedCards) logEntry.resolvedCards = resolvedCards;
       if (rankBefore !== null && action.type === "advance_mission") {
         const rankAfter = action.mission.playerRanks[bi_captured];
         if (rankAfter > rankBefore) {

@@ -220,4 +220,25 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
   check("ending again works", me(s).curDamage === 0 || s.phase !== "damage");
 }
 
+ // Atium Duel: the played-card log entry carries the three resolved cards.
+{
+  const s = newSession();
+  const duel = give(s, "Atium Duel");
+  const top3 = s.game.market.cards.slice(0, 3).filter((c) => c.name !== "Atium Duel").map((c) => c.name);
+  me(s).metalAvailable[8] = 1;
+  let st = play(s, "use_metal", duel.id);
+  for (let i = 0; i < 20 && st.prompt; i++) {
+    const p = st.prompt;
+    const opt = p.options.find((o) => o.index === -1) ?? p.options.find((o) => o.index === 0) ?? p.options[0];
+    st = respond(s, p, opt.index);
+  }
+  const log = (s.getState(0) as unknown as { playerLog: { text: string; card?: { name: string }; resolvedCards?: { name: string }[] }[] }).playerLog;
+  const entry = log.find((e) => e.card?.name === "Atium Duel" && e.resolvedCards);
+  check("Atium Duel log entry lists resolved cards",
+    !!entry && JSON.stringify(entry.resolvedCards!.map((c) => c.name)) === JSON.stringify(top3),
+    JSON.stringify({ top3, got: entry?.resolvedCards?.map((c) => c.name) }));
+  check("each resolved card has its own log line",
+    top3.every((n) => log.some((e) => e.text.startsWith(`Atium Duel: used ${n}`) && e.card?.name === n)));
+}
+
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

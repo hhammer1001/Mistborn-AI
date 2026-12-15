@@ -1273,6 +1273,24 @@ h3 {
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.8));
 }
 
+.log-popup-metal-icon.atium,
+.log-popup-metal-icon-large.atium {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.log-popup-stack,
+.log-popup-resolved {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.log-popup-stack { gap: 1rem; }
+
+.log-popup-tag.small { font-size: 0.8rem; }
+
 .log-popup-metal-name {
   font-family: var(--font-display);
   font-size: 1.05rem;

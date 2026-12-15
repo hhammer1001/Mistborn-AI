@@ -31,6 +31,8 @@ export interface LogEntry {
   /** Multiple cards behind a single combined event (e.g. multi-cloud block).
    *  Popups should render all of them; the text already names them. */
   cards?: import("../types/game").CardData[];
+  /** Cards whose top ability ran inside this action (seek, Atium Duel). */
+  resolvedCards?: import("../types/game").CardData[];
   actionType?: string;
   metalIndex?: number;
   recap?: TurnRecap;
@@ -156,7 +158,7 @@ function buildTurnEntries(opts: {
       turn: entry.turn,
       text: isPrimary ? `${pName} — ${entry.text}` : `  → ${entry.text}`,
       card: entry.card,
-      cards: entry.cards,
+      cards: entry.cards, resolvedCards: entry.resolvedCards,
       actionType: entry.actionType,
       metalIndex: entry.metalIndex,
     };
@@ -200,7 +202,7 @@ function buildTurnEntries(opts: {
           text: `${bName} — ${entry.text}`,
           isBot: true,
           card: entry.card,
-          cards: entry.cards,
+          cards: entry.cards, resolvedCards: entry.resolvedCards,
           actionType: entry.actionType,
           metalIndex: entry.metalIndex,
         });
@@ -409,7 +411,7 @@ export function useGame() {
             initLog.push({ turn: 1, text: `${bName}'s turn`, isBot: true });
           }
           for (const entry of botLogDelta) {
-            initLog.push({ turn: entry.turn, text: `${bName} — ${entry.text}`, isBot: true, card: entry.card, cards: entry.cards, actionType: entry.actionType, metalIndex: entry.metalIndex });
+            initLog.push({ turn: entry.turn, text: `${bName} — ${entry.text}`, isBot: true, card: entry.card, cards: entry.cards, resolvedCards: entry.resolvedCards, actionType: entry.actionType, metalIndex: entry.metalIndex });
           }
           // Flashes are derived declaratively by useTurnSideEffects from the
           // initial gameState. Recap has no prior snapshot to diff against,

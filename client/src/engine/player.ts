@@ -757,7 +757,7 @@ export class Player {
    *  seek event for the session to surface in the activity log. Keeps the
    *  heal/damage/etc. earned via seek visible instead of folding silently
    *  into the parent action's effect line. */
-  private _applySeekChoice(card: Seekable) {
+  private _applySeekChoice(card: Card, via?: string) {
     const before = {
       health: this.curHealth, damage: this.curDamage, money: this.curMoney,
       mission: this.curMission, training: this.training,
@@ -770,6 +770,8 @@ export class Player {
     this.game.seekEvents.push({
       playerIndex: this.turnOrder,
       cardName: card.name,
+      card: card.toJSON(),
+      ...(via ? { via } : {}),
       before, after,
     });
   }
@@ -1177,14 +1179,14 @@ export class Player {
     this.game.market.discard.push(...revealed);
     for (const c of revealed) {
       if (c.name === "Atium Duel") continue; // no recursive duels
-      this.useTopAbility(c);
+      this._applySeekChoice(c, "Atium Duel");
     }
   }
 
   atiumDuelAgain() {
     for (const id of this.woa.duelCardIds) {
       const c = this.game.market.discard.find((x) => x.id === id);
-      if (c && c.name !== "Atium Duel") this.useTopAbility(c);
+      if (c && c.name !== "Atium Duel") this._applySeekChoice(c, "Atium Duel");
     }
   }
 

@@ -7,6 +7,23 @@ import { METAL_ICONS } from "../data/metalIcons";
 const METAL_NAMES = ["pewter", "tin", "bronze", "copper", "zinc", "brass", "iron", "steel", "atium"];
 const ATIUM_ICON = "/cards/atium%20token.png";
 
+/** Atium's token art is a square; the other metal icons are already round. */
+function metalIconClass(base: string, metalIndex: number): string {
+  return metalIndex === 8 ? `${base} atium` : base;
+}
+
+function ResolvedCards({ cards }: { cards?: LogEntry["resolvedCards"] }) {
+  if (!cards || cards.length === 0) return null;
+  return (
+    <div className="log-popup-resolved">
+      <div className="log-popup-tag small">RESOLVED</div>
+      <div className="log-popup-cards-row">
+        {cards.map((c, i) => <Card key={i} card={c} baseWidth={130} noTypeBorder />)}
+      </div>
+    </div>
+  );
+}
+
 function metalIconSrc(metalIndex: number): string | undefined {
   if (metalIndex === 8) return ATIUM_ICON;
   const name = METAL_NAMES[metalIndex];
@@ -91,7 +108,7 @@ export function LogDetailPopup({ entry, source, onClose }: Props) {
       sourceNode = (
         <div className="log-popup-source source-metal">
           <div className="log-popup-tag">{sourceVerb}</div>
-          <img className="log-popup-metal-icon-large" src={metalIconSrc(source.metalIndex)} alt="" draggable={false} />
+          <img className={metalIconClass("log-popup-metal-icon-large", source.metalIndex)} src={metalIconSrc(source.metalIndex)} alt="" draggable={false} />
           <div className="log-popup-metal-name">{METAL_NAMES[source.metalIndex]}</div>
         </div>
       );
@@ -112,6 +129,9 @@ export function LogDetailPopup({ entry, source, onClose }: Props) {
         </div>
       </div>
     );
+    if (entry.resolvedCards?.length) {
+      body = <div className="log-popup-stack">{body}<ResolvedCards cards={entry.resolvedCards} /></div>;
+    }
   } else if (entry.recap) {
     const r = entry.recap;
     const lines: { label: string; cls: string }[] = [];
@@ -151,9 +171,10 @@ export function LogDetailPopup({ entry, source, onClose }: Props) {
       <div className="log-popup-card-wrap">
         {tag && <div className="log-popup-tag">{tag}</div>}
         <Card card={entry.card} baseWidth={260} noTypeBorder />
+        <ResolvedCards cards={entry.resolvedCards} />
         {entry.metalIndex !== undefined && metalIconSrc(entry.metalIndex) && (
           <div className="log-popup-metal-row">
-            <img className="log-popup-metal-icon" src={metalIconSrc(entry.metalIndex)} alt="" draggable={false} />
+            <img className={metalIconClass("log-popup-metal-icon", entry.metalIndex)} src={metalIconSrc(entry.metalIndex)} alt="" draggable={false} />
             <span className="log-popup-metal-name">{METAL_NAMES[entry.metalIndex]}</span>
           </div>
         )}
@@ -163,7 +184,7 @@ export function LogDetailPopup({ entry, source, onClose }: Props) {
     body = (
       <div className="log-popup-metal-wrap">
         {tag && <div className="log-popup-tag">{tag}</div>}
-        <img className="log-popup-metal-icon-large" src={metalIconSrc(entry.metalIndex)} alt="" draggable={false} />
+        <img className={metalIconClass("log-popup-metal-icon-large", entry.metalIndex)} src={metalIconSrc(entry.metalIndex)} alt="" draggable={false} />
         <div className="log-popup-metal-name">{METAL_NAMES[entry.metalIndex]}</div>
       </div>
     );

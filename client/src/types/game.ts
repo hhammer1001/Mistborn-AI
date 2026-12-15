@@ -122,6 +122,8 @@ export interface BotLogEntry {
   /** Multiple cards behind a single combined event — currently used by
    *  cloud_block when multiple cloud cards resolve a single damage event. */
   cards?: CardData[];
+  /** Cards whose top ability ran inside this action (seek, Atium Duel). */
+  resolvedCards?: CardData[];
   actionType?: string;
   metalIndex?: number;
   /** For reactive defender entries (sense_block / opponent_kill / etc.)
