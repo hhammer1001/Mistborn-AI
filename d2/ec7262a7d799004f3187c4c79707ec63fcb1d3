@@ -1,0 +1,35 @@
+client/src/engine/henryReplayGen.ts
+  s_f348860763024f::t_c7daac6e30c8cd 166
+client/src/engine/replayTest.ts
+  s_f348860763024f::t_8ce709fd5d6a82 218-254,263
+client/src/engine/player.ts
+  s_f348860763024f::t_f38fa0faff1bbd 402,677-679,681,684-686,688,690
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_f38fa0faff1bbd 125,131-132,135-138
+client/src/engine/session.ts
+  s_f348860763024f::t_12fa217b4aa22c 987-989,1028
+  s_f348860763024f::t_df4dfb04d06120 694-700,1440,1442
+  s_f348860763024f::t_75056b437facd2 250-253,297-311,701,1345,1347
+  s_f348860763024f::t_b2178a4664de97 702
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_82cb1835bc6234 238-254
+  s_f348860763024f::t_1e926f69b6d3ab 223-237
+client/src/hooks/useGame.ts
+  s_f348860763024f::t_c7daac6e30c8cd 338,341-349,500-508,523,599,653,687,712,737
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2ec7262a7d799004f3187c4c79707ec63fcb1d3",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
