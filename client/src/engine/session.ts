@@ -247,7 +247,10 @@ export type ActionEventType =
   | "ally_defense"
   | "advance_all"
   | "forfeit"
-  | "bot_action";
+  | "bot_action"
+  /** Not a move: a tripwire note for debugging (see noteDiagnostic).
+   *  Replayers skip it. */
+  | "diagnostic";
 
 /** One structured entry in the action log. Human moves are recorded with
  *  enough information to drive a replay (`type` + `args` map to the session
@@ -291,7 +294,21 @@ export class GameSession {
   activePlayer: 0 | 1 = 0;
   /** The player who went first (set at construction, never mutated). */
   firstPlayer: 0 | 1 = 0;
-  phase: GamePhase = "actions";
+  private _phase: GamePhase = "actions";
+  /** Set while respondToPrompt / _resumeBotPrompt leave a prompt by answering it. */
+  private _answeringPrompt = false;
+  get phase(): GamePhase { return this._phase; }
+  set phase(next: GamePhase) {
+    // Tripwire: a prompt should only ever end by being answered. If anything
+    // else moves the session on, record it so the replay break can be traced.
+    if (this._phase === "awaiting_prompt" && next !== "awaiting_prompt"
+        && next !== "game_over" && !this._answeringPrompt) {
+      this.noteDiagnostic("prompt_left_unanswered", {
+        promptType: this._pending_prompt?.promptType ?? null, to: next,
+      });
+    }
+    this._phase = next;
+  }
 
   // Prompt / replay state
   private _pending_prompt: PromptNeeded | null = null;
@@ -674,6 +691,15 @@ export class GameSession {
     return this._logs;
   }
 
+  /** Tripwire for "this should never happen" states. Records a diagnostic
+   *  event in the action log (with a short call stack) so a broken replay can
+   *  be traced to its cause. Also used by the client (useGame). */
+  noteDiagnostic(kind: string, details: Record<string, unknown> = {}): void {
+    const stack = (new Error().stack ?? "").split("\n").slice(2, 9).map((l) => l.trim()).join(" | ");
+    this._pushActionEvent("diagnostic", this.activePlayer, { kind, phase: this._phase, ...details, stack });
+    console.warn(`[mistborn] ${kind}`, details);
+  }
+
   private _pushActionEvent(
     type: ActionEventType,
     playerIndex: number,
@@ -958,7 +984,9 @@ export class GameSession {
     const action = this._cached_raw![actionIndex];
     for (const pl of this.players) (pl as WebPlayer).clearPromptResponses?.();
 
-    // Record the call for replay before we mutate any state.
+    // Record the call for replay before we mutate any state. Snapshots taken
+    // below must point before this event, so undo drops it from the log.
+    const eventsBefore = this._actionEvents.length;
     this._pushActionEvent("action", playerIndex, { actionIndex });
 
     // end_actions: session-managed flow (defer cleanUp until after damage phase
@@ -997,6 +1025,7 @@ export class GameSession {
     }
 
     this._preActionSnapshot = this._takeSnapshot();
+    this._preActionSnapshot.actionEventsLength = eventsBefore;
     this._playerSnapBefore = psnap(p);
     this._missionBefore = p.curMission;
     this._marketTrashIdsBefore = new Set(this.game.market.discard.map((c) => c.id));
@@ -1313,7 +1342,9 @@ export class GameSession {
 
     this._accumulated_responses.push([promptType, value, playerIndex]);
     this._pending_prompt = null;
+    this._answeringPrompt = true;
     this.phase = "actions";
+    this._answeringPrompt = false;
 
     this._pushActionEvent("prompt", playerIndex, { promptType, value });
 
@@ -1406,7 +1437,9 @@ export class GameSession {
     if (!turn) return { error: "No bot turn to resume" };
     this._accumulated_responses.push([promptType, value, playerIndex]);
     this._pending_prompt = null;
+    this._answeringPrompt = true;
     this.phase = "actions";
+    this._answeringPrompt = false;
     this.activePlayer = turn.botIndex;
     this._pushActionEvent("prompt", playerIndex, { promptType, value });
 

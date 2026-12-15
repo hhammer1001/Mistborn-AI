@@ -122,16 +122,20 @@ export class WebPlayer extends Player {
     throw new PromptNeeded("pull", options, "Choose a card to pull to top of deck");
   }
 
-  override discardIn(choices: Card[]): number {
+  override discardIn(choices: Card[], remaining = 1): number {
     if (choices.length === 0) return -1;
     const resp = this._getQueueResponse("discard");
     if (resp !== undefined) return Number(resp);
 
     const options: PromptOption[] = choices.map((c, i) => ({
-      index: i, name: c.name, cardId: c.id, source: c instanceof Ally && this.allies.includes(c) ? "in play" : "hand",
+      index: i, name: c.name, cardId: c.id, card: c.toJSON(),
+      source: c instanceof Ally && this.allies.includes(c) ? "in play" : "hand",
     }));
     options.push({ index: -1, name: "Skip", source: "skip" });
-    throw new PromptNeeded("discard", options, "Choose a card to discard, then draw");
+    const max = Math.min(remaining, choices.length);
+    throw new PromptNeeded("discard", options,
+      max > 1 ? `Choose up to ${max} cards to discard, then draw that many` : "Choose a card to discard, then draw")
+      .asMulti(max);
   }
 
   override subdueIn(choices: Card[]): number {

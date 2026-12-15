@@ -335,10 +335,18 @@ export function useGame() {
 
   /** Commit a state update either immediately or behind the opponent-turn
    *  banner. Used whenever a session call may have run the bot's turn inline. */
-  const applyBehindBanner = useCallback((botPlayed: boolean, commit: () => void) => {
+  const applyBehindBanner = useCallback((botPlayed: boolean, shownPhase: unknown, commit: () => void) => {
     if (botPlayed) {
       setBanner("opponent");
-      window.setTimeout(commit, 600);
+      window.setTimeout(() => {
+        // Tripwire: the delayed commit shows a state that is 600 ms old. If
+        // the engine has since opened a prompt, the screen would hide it.
+        const session = sessionRef.current;
+        if (session && session.phase !== shownPhase) {
+          session.noteDiagnostic("stale_state_shown", { shownPhase, enginePhase: session.phase });
+        }
+        commit();
+      }, 600);
     } else {
       commit();
     }
@@ -489,7 +497,15 @@ export function useGame() {
 
       try {
         const data = session.playAction(0, actionIndex) as SessionResult;
-        if (data.error) { setError(data.error); return null; }
+        if (data.error) {
+          // Tripwire: the screen offered an action while the engine was
+          // still waiting on a prompt, i.e. the prompt wasn't on screen.
+          if (session.phase === "awaiting_prompt") {
+            session.noteDiagnostic("action_while_prompt_open", { actionIndex, shownPhase: gameState.phase });
+          }
+          setError(data.error);
+          return null;
+        }
         const { playerLogDelta, botLogDelta } = session.consumeLogDeltas(0);
 
         // When the action pauses for a prompt (e.g. Pierce's seek), it hasn't
@@ -504,7 +520,7 @@ export function useGame() {
         // If the bot actually played, defer the gameState update behind the
         // "opponent's turn" banner so the transition feels like a hand-off.
         // End-actions that just enter damage phase (no bot entries) skip this.
-        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), () => {
+        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), data.phase, () => {
           setGameState(data as unknown as GameState);
           appendLog(newEntries);
         });
@@ -580,7 +596,7 @@ export function useGame() {
           prevTurn: gameState.turnCount, data, playerLogDelta, botLogDelta, pName, bName,
         });
 
-        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), () => {
+        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), data.phase, () => {
           setGameState(data as unknown as GameState);
           appendLog(newEntries);
         });
@@ -634,7 +650,7 @@ export function useGame() {
           prevTurn: gameState.turnCount, data, playerLogDelta, botLogDelta, pName, bName, initial,
         });
 
-        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), () => {
+        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), data.phase, () => {
           setGameState(data as unknown as GameState);
           appendLog(newEntries);
         });
@@ -668,7 +684,7 @@ export function useGame() {
           prevTurn: gameState.turnCount, data, playerLogDelta, botLogDelta, pName, bName,
         });
 
-        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), () => {
+        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), data.phase, () => {
           setGameState(data as unknown as GameState);
           appendLog(newEntries);
         });
@@ -693,7 +709,7 @@ export function useGame() {
           prevTurn: gameState.turnCount, data, playerLogDelta, botLogDelta, pName, bName,
         });
 
-        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), () => {
+        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), data.phase, () => {
           setGameState(data as unknown as GameState);
           appendLog(newEntries);
         });
@@ -718,7 +734,7 @@ export function useGame() {
           prevTurn: gameState.turnCount, data, playerLogDelta, botLogDelta, pName, bName,
         });
 
-        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), () => {
+        applyBehindBanner(botLogDelta.some(isRealBotTurnEntry), data.phase, () => {
           setGameState(data as unknown as GameState);
           appendLog(newEntries);
         });

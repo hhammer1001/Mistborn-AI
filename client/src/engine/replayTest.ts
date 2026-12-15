@@ -215,6 +215,43 @@ function testRngClone(): void {
   console.log("OK Rng.clone");
 }
 
+/** Undo must drop the undone action from the recorded log, otherwise a
+ *  replay performs an action the player took back. */
+function testUndoTrimsActionLog(): void {
+  const mk = () => {
+    resetCardIds();
+    return new GameSession({
+      seed: 12345, firstPlayer: 0,
+      players: [
+        { kind: "human", name: "H", character: "Kelsier" },
+        { kind: "bot_twonky", name: "B", character: "Vin" },
+      ],
+    });
+  };
+  const live = mk();
+  type A = { index: number; type: string };
+  const acts = () => (live.getState(0) as unknown as { availableActions: A[] }).availableActions;
+  const before = live.getActionLog().length;
+  const first = acts().find((a) => a.type === "burn_metal" || a.type === "flare_metal")!;
+  live.playAction(0, first.index);
+  assert(live.undo(), "undo succeeds");
+  assert(live.getActionLog().length === before, "undo removes the undone action event");
+  // Play something else and end the turn; the replay must match.
+  const keep = acts().find((a) => a.type === "burn_metal")!;
+  live.playAction(0, keep.index);
+  const end = acts().find((a) => a.type === "end_actions")!;
+  live.playAction(0, end.index);
+  if (live.phase === "damage") live.assignDamage(0, -1);
+
+  const rep = mk();
+  for (const ev of live.getActionLog()) {
+    if (ev.type === "action") rep.playAction(0, ev.args.actionIndex as number);
+    else if (ev.type === "damage") rep.assignDamage(0, ev.args.targetIndex as number);
+  }
+  assertSameSnap(snapshotGame(live.game), snapshotGame(rep.game), "replay after undo matches live game");
+  console.log("OK undo trims action log");
+}
+
 // ── Entry point ──
 
 testSplitSeed();
@@ -223,4 +260,5 @@ testInitDeterminism();
 testSwappedSeatOpeningDraws();
 testGameDeterminism();
 testSessionDeterminism();
+testUndoTrimsActionLog();
 console.log("All replay tests passed.");

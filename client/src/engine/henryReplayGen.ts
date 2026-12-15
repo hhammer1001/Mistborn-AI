@@ -163,6 +163,7 @@ export function replayMatch(
 
     for (const ev of m.actionLog) {
       if (ev.type === "bot_action") continue; // regenerated deterministically
+      if (ev.type === "diagnostic") continue; // tripwire note, not a move
       if (session.phase === "game_over") break;
       if (onHumanEvent && ev.playerIndex === humanIndex) onHumanEvent(session, ev as ReplayEvent, humanIndex);
       const a = ev.args ?? {};

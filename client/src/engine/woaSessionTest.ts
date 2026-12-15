@@ -220,6 +220,38 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
   check("ending again works", me(s).curDamage === 0 || s.phase !== "damage");
 }
 
+// Tripwire: leaving a prompt without answering it is recorded; answering isn't.
+{
+  const s = newSession();
+  const wat = give(s, "Without a Trace");
+  me(s).metalAvailable[3] = 1;
+  const st = play(s, "use_metal", wat.id);
+  respond(s, st.prompt!, 0); // answered normally → no diagnostic
+  const diag = () => s.getActionLog().filter((e) => e.type === "diagnostic");
+  check("answering a prompt leaves no diagnostic", diag().length === 0);
+  check("still awaiting the discard prompt", s.phase === "awaiting_prompt");
+  s.phase = "actions"; // simulate whatever dropped the prompt live
+  check("dropping a prompt records a diagnostic", diag().length === 1
+    && diag()[0].args.kind === "prompt_left_unanswered" && diag()[0].args.promptType === "discard", JSON.stringify(diag()));
+}
+
+// Without a Trace: both discards are picked before anything is drawn.
+{
+  const s = newSession();
+  const wat = give(s, "Without a Trace");
+  me(s).metalAvailable[3] = 1;
+  let st = play(s, "use_metal", wat.id) as State & { prompt?: Prompt & { multi?: { max: number } } };
+  st = respond(s, st.prompt!, 0) as typeof st; // discard 2, draw 2
+  const p = st.prompt!;
+  check("Without a Trace asks for up to 2 discards at once", p.type === "discard" && p.multi?.max === 2, JSON.stringify(p.multi));
+  const ids = p.options.filter((o) => o.index >= 0).slice(0, 2).map((o) => (o as { cardId?: number }).cardId!);
+  const handBefore = me(s).deck.hand.length;
+  s.respondToPrompt(0, "discard", ids);
+  check("both picks discarded, then 2 drawn", !me(s).deck.hand.some((c) => ids.includes(c.id))
+    && me(s).deck.discard.filter((c) => ids.includes(c.id)).length === 2 && me(s).deck.hand.length <= handBefore,
+    JSON.stringify(me(s).deck.hand.map((c) => c.name)));
+}
+
  // Atium Duel: the played-card log entry carries the three resolved cards.
 {
   const s = newSession();

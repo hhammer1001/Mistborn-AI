@@ -399,7 +399,7 @@ export class Player {
   cloudAlly(_card: Card, _ally: Ally): boolean { return false; }
   eliminateIn(_remaining = 1): number { return -1; }
   pullIn(): number { return -1; }
-  discardIn(_choices: Card[]): number { return -1; }
+  discardIn(_choices: Card[], _remaining = 1): number { return -1; }
   subdueIn(_choices: Card[]): number { return -1; }
   soarIn(_choices: Card[]): number { return -1; }
   confrontationIn(_choices: Seekable[]): number { return -1; }
@@ -674,16 +674,20 @@ export class Player {
     this.deck.discard.push(card);
   }
 
-  /** Kar I: discard a card, then draw a card. */
+  /** Kar I / Without a Trace: discard up to `amount` cards, then draw one
+   *  card per discard. All discards come first, so a freshly drawn card can't
+   *  be discarded by the same effect. */
   discardDraw(amount: number) {
+    let discarded = 0;
     for (let i = 0; i < amount; i++) {
       const choices = this.discardOptions();
-      if (choices.length === 0) return;
-      const choice = this.discardIn(choices);
-      if (choice < 0 || choice >= choices.length) return;
+      if (choices.length === 0) break;
+      const choice = this.discardIn(choices, amount - i);
+      if (choice < 0 || choice >= choices.length) break;
       this.discardChosen(choices[choice]);
-      this.draw(1);
+      discarded++;
     }
+    if (discarded > 0) this.draw(discarded);
   }
 
   choose(options: string) {
