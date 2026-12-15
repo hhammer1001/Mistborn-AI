@@ -1,0 +1,41 @@
+client/src/engine/zoomBot.ts
+  s_f348860763024f::t_e0b6b64880788e 184-185
+  s_f348860763024f::t_7685ffa91f0527 160-162,193-194,212-213,222,248-249
+  s_f348860763024f::t_85caa1ad6e3f72 25
+client/tsconfig.app.json
+  s_f348860763024f::t_5a0e467024ab4d 52
+client/src/engine/anvilBot.ts
+  s_f348860763024f::t_df33f7ba1ff59f 36,443,474,481,506
+client/src/engine/squashBot.ts
+  s_f348860763024f::t_35bfaa92c0677a 15
+  s_f348860763024f::t_8f60c4a1550478 14
+  s_f348860763024f::t_e0b6b64880788e 804-900
+client/src/engine/searchBudget.ts
+  s_f348860763024f::t_7b2c4542801b2b 1-10,13-14,22-23,25-26,39,47-48,57-62,64,70-72,74,76-77
+  s_f348860763024f::t_abdded7ab9121e 11-12,15-21,24,49-50,52-56,63,65-66,68-69,73,75
+  s_f348860763024f::t_b450553b87355f 40-46,51,67
+  s_f348860763024f::t_85caa1ad6e3f72 78,85,87,89
+  s_f348860763024f::t_90da2966280c90 79-84,86,88,90
+  s_f348860763024f::t_35bfaa92c0677a 27-38
+client/src/engine/squashV2Bot.ts
+  s_f348860763024f::t_8f60c4a1550478 20
+  s_f348860763024f::t_e0b6b64880788e 104-105,107,129-130,144-145,162-166,173,226-227
+client/src/engine/searchBudgetCalibrate.ts
+  s_f348860763024f::t_9e7487f94395a7 1-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "da248f6b2527b538e0026d79d4e232826bc908f6",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
