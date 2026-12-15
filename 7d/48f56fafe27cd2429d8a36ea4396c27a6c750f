@@ -1,0 +1,39 @@
+client/src/engine/player.ts
+  s_f348860763024f::t_28b1fe1e94178a 760
+  s_f348860763024f::t_fa0de0e7a99907 773
+  s_f348860763024f::t_55c7eda3125236 774,1182,1189
+client/src/types/game.ts
+  s_f348860763024f::t_6b9c64586e357c 125-126
+client/src/App.css
+  s_f348860763024f::t_72ec3334f6c0f5 1276-1293
+client/src/engine/session.ts
+  s_f348860763024f::t_28b1fe1e94178a 221-228,805-806,1235-1236,2115-2116
+client/src/hooks/useMultiplayerGame.ts
+  s_f348860763024f::t_6b9c64586e357c 115,118
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_cd9c35b8072ff8 223-243
+client/src/components/LogDetailPopup.tsx
+  s_f348860763024f::t_a3d451e801339f 10-26,111,132-134,174,177,187
+client/src/hooks/useGame.ts
+  s_f348860763024f::t_6b9c64586e357c 34-35,161,205,414
+client/src/engine/game.ts
+  s_f348860763024f::t_28b1fe1e94178a 61-64
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_a46b8c0fa2ec08 46-48,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d48f56fafe27cd2429d8a36ea4396c27a6c750f",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
