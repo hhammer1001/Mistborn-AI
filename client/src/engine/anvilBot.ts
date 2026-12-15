@@ -33,6 +33,7 @@ import { winProb, valueModelAvailable } from "./valueModel";
 import { dynamicBuffer, buildSnapshot, metalUnlockValue, eliminateWeight, drawWeight, estimateEffectValue } from "./squashBotEval";
 import { woaPickCard, woaChooseAction, woaDiscipleMetal, pickExcludingAllies, woaAluminumMetal, woaCacheElim, AnvilWoaHooks } from "./anvilWoaHooks";
 import { snapshotGame, restoreGame } from "./gameSnapshot";
+import { SearchBudget, BURST_STEPS } from "./searchBudget";
 import committedPolicy from "./data/anvil_policy.json";
 import committedWoaPolicy from "./data/anvil_woa_policy.json";
 
@@ -439,8 +440,7 @@ export function findMissionBurstAction(
   const candidates = actions.filter((a) => a.type !== "end_actions" && !a.type.startsWith("buy"));
   if (candidates.length === 0) return null;
 
-  const startTime = Date.now();
-  const budgetMs = 50;
+  const budget = new SearchBudget("anvil.burst", BURST_STEPS);
   const stateBefore = snapshotGame(game);
   const self = bot as Player & { _simulating?: boolean };
   const wasSim = self._simulating;
@@ -471,14 +471,14 @@ export function findMissionBurstAction(
   let bestScore = baselineScore;
   try {
     for (const first of candidates) {
-      if (Date.now() - startTime > budgetMs) break;
+      if (!budget.take()) break;
       try {
         bot.performAction(first, game);
         game.drainPendingKills();
         if (game.winner === bot) { restoreGame(game, stateBefore); return first; }
         if (!game.winner) {
           for (let depth = 0; depth < 14; depth++) {
-            if (Date.now() - startTime > budgetMs) break;
+            if (!budget.take()) break;
             const avail = bot.availableActions(game);
             const pick = burstPick(avail);
             if (!pick) break;
@@ -503,6 +503,7 @@ export function findMissionBurstAction(
     }
   } finally {
     self._simulating = wasSim;
+    budget.done();
   }
   return bestFirst;
 }

@@ -22,6 +22,7 @@ import { SquashBot } from "./squashBot";
 import { type BotProfile } from "./squashBotEval";
 import type { GameActionInternal } from "./types";
 import { snapshotGame, restoreGame } from "./gameSnapshot";
+import { SearchBudget, ZOOM_DECISION_STEPS, ZOOM_LETHAL_STEPS } from "./searchBudget";
 
 export class ZoomBot extends SquashBot {
   static seat2Variance = 0;
@@ -156,9 +157,9 @@ export class ZoomBot extends SquashBot {
       return super.selectAction(actions, game);
     }
 
-    // Total wallclock budget for one decision (hard backstop).
-    const decisionStart = Date.now();
-    const decisionBudgetMs = 250;
+    // Search budget for one decision (hard backstop), counted in simulated
+    // moves so the same position always gets the same answer.
+    const decision = new SearchBudget("zoom.decision", ZOOM_DECISION_STEPS);
 
     // Lethal solver: when opp HP is in striking range, do a greedy depth
     // search for kill sequences. If lethal exists, return the next step on
@@ -180,7 +181,8 @@ export class ZoomBot extends SquashBot {
       const overCap = this.lethalCallsThisTurn >= ZoomBot.MAX_LETHAL_CALLS_PER_TURN;
       if (!cacheValid && !overCap) {
         this.lethalCallsThisTurn += 1;
-        const lethal = this.findLethalAction(actions, game);
+        const lethal = this.findLethalAction(actions, game,
+          new SearchBudget("zoom.lethal", ZOOM_LETHAL_STEPS, decision));
         this.lethalSearchedTurn = game.turncount;
         this.lethalSearchedCurDamage = this.curDamage;
         if (lethal) return lethal;
@@ -188,7 +190,8 @@ export class ZoomBot extends SquashBot {
     }
 
     // Bail if lethal already used up the budget.
-    if (Date.now() - decisionStart > decisionBudgetMs) {
+    if (decision.spent) {
+      decision.done();
       return super.selectAction(actions, game);
     }
 
@@ -206,9 +209,8 @@ export class ZoomBot extends SquashBot {
     let bestAction: GameActionInternal = scored[0].action;
     let bestValue = -Infinity;
 
-    // Chain-lookahead wall-clock budget — same fix as SquashV2.
-    const chainStart = Date.now();
-    const chainBudgetMs = Math.max(20, decisionBudgetMs - (chainStart - decisionStart));
+    // Chain lookahead draws on what's left of the decision budget.
+    const chain = new SearchBudget("zoom.chain", Infinity, decision);
 
     // Mark this bot as simulating so the session's performAction wrapper
     // skips logging during candidate evaluation. Cleared after the loop.
@@ -217,7 +219,7 @@ export class ZoomBot extends SquashBot {
     self._simulating = true;
     try {
       for (const cand of candidates) {
-        if (Date.now() - chainStart > chainBudgetMs) break;
+        if (!chain.take()) break;
         const action = cand.action;
         let value: number = cand.score;
 
@@ -243,6 +245,8 @@ export class ZoomBot extends SquashBot {
       }
     } finally {
       self._simulating = wasSimulating;
+      chain.done();
+      decision.done();
     }
 
     // Reset action count when ending turn (mirrors SquashBot's behavior)
@@ -258,103 +262,6 @@ export class ZoomBot extends SquashBot {
     }
 
     return bestAction;
-  }
-
-  /**
-   * Lethal solver: starting from `actions`, search for a sequence that ends
-   * in opp's death this turn. Returns the FIRST action of the kill sequence
-   * (or null if no kill found within the depth/breadth budget).
-   *
-   * Strategy: greedy by damage-priority — try damage-producing actions first,
-   * accumulate curDamage, simulate game.attack at each "could-end-turn" point.
-   * If accumulated damage exceeds opp HP (after defenders), found lethal.
-   *
-   * Bounded by max actions per branch; uses snapshot/restore to avoid game
-   * state corruption. Cost: ~5-15 simulations per call when in striking range.
-   */
-  private findLethalAction(
-    actions: GameActionInternal[],
-    game: Game,
-  ): GameActionInternal | null {
-    const opp = game.players[(this.turnOrder + 1) % 2];
-    const oppDefenderHP = opp.allies.reduce((s, a) => s + (a.defender ? a.health : 0), 0);
-    const damageNeeded = opp.curHealth + oppDefenderHP;
-
-    // Quick-check: rank candidate actions by IMMEDIATE damage potential.
-    // For each candidate, simulate; if game.winner becomes us within rollout, lethal.
-    const damageCandidates = actions.filter((a) =>
-      a.type !== "end_actions" && a.type !== "buy_boxing"
-    );
-    if (damageCandidates.length === 0) return null;
-
-    // Wall-clock budget. Some pathological card-set states (lots of atium-burn
-    // options × 12-depth × ~15 candidates) blow past expected runtime. Bail
-    // and fall back to the heuristic for the rest of the turn.
-    const startTime = Date.now();
-    const budgetMs = 50;
-
-    const stateBefore = snapshotGame(game);
-    let lethalFirstAction: GameActionInternal | null = null;
-    let bestLethalDamage = -Infinity;
-
-    // Suppress activity-log entries from the lethal-search simulations
-    // (parallels chooseAction's lookahead loop). Wrapped in try/finally so
-    // the flag is cleared on any return path including the "direct kill"
-    // and "won mid-rollout" early returns below.
-    const self = this as Player & { _simulating?: boolean };
-    const wasSimulating = self._simulating;
-    self._simulating = true;
-
-    try {
-      for (const first of damageCandidates) {
-        if (Date.now() - startTime > budgetMs) break;
-        try {
-          this.performAction(first, game);
-          if (game.winner === this) {
-            // Direct kill — already best.
-            restoreGame(game, stateBefore);
-            return first;
-          }
-          // Greedy follow-up: keep performing highest-damage actions until end_actions
-          // or no more damage moves.
-          let damageBuilt = this.curDamage;
-          for (let depth = 0; depth < 12; depth++) {
-            if (Date.now() - startTime > budgetMs) break;
-            const next = this.availableActions(game);
-            // Prefer actions that build curDamage
-            const damaging = next.filter((a) => a.type !== "end_actions" && a.type !== "buy_boxing");
-            if (damaging.length === 0) break;
-            // Use heuristic to pick best — but bias toward damage by checking curDamage
-            const { scored } = this.scoreAndSortActions(damaging, game);
-            const best = scored[0]?.action;
-            if (!best) break;
-            try {
-              this.performAction(best, game);
-            } catch {
-              break;
-            }
-            if (game.winner === this) {
-              restoreGame(game, stateBefore);
-              return first;
-            }
-            damageBuilt = Math.max(damageBuilt, this.curDamage);
-          }
-          // Check if accumulated damage would kill (curDamage at end of branch)
-          if (this.curDamage >= damageNeeded && this.curDamage > bestLethalDamage) {
-            bestLethalDamage = this.curDamage;
-            lethalFirstAction = first;
-          }
-        } catch {
-          // Skip failed branches
-        } finally {
-          restoreGame(game, stateBefore);
-        }
-      }
-    } finally {
-      self._simulating = wasSimulating;
-    }
-
-    return lethalFirstAction;
   }
 
   protected override maybeOverridePick(

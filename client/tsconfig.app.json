@@ -49,6 +49,7 @@
     "src/engine/v3ablation.ts",
     "src/engine/anvilEvolve.ts",
     "src/engine/anvilBench.ts",
+    "src/engine/searchBudgetCalibrate.ts",
     "src/engine/valueDataGen.ts",
     "src/engine/valueTrain.ts",
     "src/engine/henryReplayGen.ts",

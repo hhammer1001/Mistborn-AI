@@ -11,6 +11,8 @@ import type { GameActionInternal } from "./types";
 import { MISSION_TIERS } from "./types";
 import type { Rng } from "./rng";
 import type { ActionAnnotation } from "./session";
+import type { SearchBudget } from "./searchBudget";
+import { snapshotGame, restoreGame } from "./gameSnapshot";
 import {
   buildSnapshot,
   estimateEffectValue,
@@ -798,6 +800,103 @@ export class SquashBot extends Player {
     if (this.curHealth <= 15) return true;
     if (reduction >= 4) return true;
     return card.name === "Coppercloud"; // cheap to use
+  }
+
+  /**
+   * Lethal solver: starting from `actions`, search for a sequence that ends
+   * in opp's death this turn. Returns the FIRST action of the kill sequence
+   * (or null if no kill found within the depth/breadth budget).
+   *
+   * Strategy: greedy by damage-priority — try damage-producing actions first,
+   * accumulate curDamage, simulate game.attack at each "could-end-turn" point.
+   * If accumulated damage exceeds opp HP (after defenders), found lethal.
+   *
+   * Bounded by max actions per branch; uses snapshot/restore to avoid game
+   * state corruption. Cost: ~5-15 simulations per call when in striking range.
+   */
+  protected findLethalAction(
+    actions: GameActionInternal[],
+    game: Game,
+    budget: SearchBudget,
+  ): GameActionInternal | null {
+    const opp = game.players[(this.turnOrder + 1) % 2];
+    const oppDefenderHP = opp.allies.reduce((s, a) => s + (a.defender ? a.health : 0), 0);
+    const damageNeeded = opp.curHealth + oppDefenderHP;
+
+    // Quick-check: rank candidate actions by IMMEDIATE damage potential.
+    // For each candidate, simulate; if game.winner becomes us within rollout, lethal.
+    const damageCandidates = actions.filter((a) =>
+      a.type !== "end_actions" && a.type !== "buy_boxing"
+    );
+    if (damageCandidates.length === 0) return null;
+
+    // `budget` caps the search: some card-set states (lots of atium-burn
+    // options × 12-depth × ~15 candidates) blow past expected runtime. Bail
+    // and fall back to the heuristic for the rest of the turn.
+
+    const stateBefore = snapshotGame(game);
+    let lethalFirstAction: GameActionInternal | null = null;
+    let bestLethalDamage = -Infinity;
+
+    // Suppress activity-log entries from the lethal-search simulations
+    // (parallels chooseAction's lookahead loop). Wrapped in try/finally so
+    // the flag is cleared on any return path including the "direct kill"
+    // and "won mid-rollout" early returns below.
+    const self = this as Player & { _simulating?: boolean };
+    const wasSimulating = self._simulating;
+    self._simulating = true;
+
+    try {
+      for (const first of damageCandidates) {
+        if (!budget.take()) break;
+        try {
+          this.performAction(first, game);
+          if (game.winner === this) {
+            // Direct kill — already best.
+            restoreGame(game, stateBefore);
+            return first;
+          }
+          // Greedy follow-up: keep performing highest-damage actions until end_actions
+          // or no more damage moves.
+          let damageBuilt = this.curDamage;
+          for (let depth = 0; depth < 12; depth++) {
+            if (!budget.take()) break;
+            const next = this.availableActions(game);
+            // Prefer actions that build curDamage
+            const damaging = next.filter((a) => a.type !== "end_actions" && a.type !== "buy_boxing");
+            if (damaging.length === 0) break;
+            // Use heuristic to pick best — but bias toward damage by checking curDamage
+            const { scored } = this.scoreAndSortActions(damaging, game);
+            const best = scored[0]?.action;
+            if (!best) break;
+            try {
+              this.performAction(best, game);
+            } catch {
+              break;
+            }
+            if (game.winner === this) {
+              restoreGame(game, stateBefore);
+              return first;
+            }
+            damageBuilt = Math.max(damageBuilt, this.curDamage);
+          }
+          // Check if accumulated damage would kill (curDamage at end of branch)
+          if (this.curDamage >= damageNeeded && this.curDamage > bestLethalDamage) {
+            bestLethalDamage = this.curDamage;
+            lethalFirstAction = first;
+          }
+        } catch {
+          // Skip failed branches
+        } finally {
+          restoreGame(game, stateBefore);
+        }
+      }
+    } finally {
+      self._simulating = wasSimulating;
+      budget.done();
+    }
+
+    return lethalFirstAction;
   }
 }
 
