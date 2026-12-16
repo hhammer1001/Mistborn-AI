@@ -220,6 +220,13 @@ function diffToText(before: PSnap, after: PSnap): string[] {
 import type { CardData } from "../types/game";
 interface LogEntry { turn: number; text: string; card?: CardData; cards?: CardData[]; resolvedCards?: CardData[]; actionType?: string; metalIndex?: number; afterBotIdx?: number; marketAtTime?: Array<{ name: string; cost: number }>; moneyAtTime?: { money: number; boxings: number }; handAtStart?: string[]; metalTokens?: number[]; metalAvailable?: number[]; deckRemaining?: number; discardCount?: number; drawnCards?: string[] }
 
+/** Cards a player discarded during the action just performed, as log data. */
+function discardedOf(p: Player): CardData[] | undefined {
+  const cards = p.discardedThisAction ?? [];
+  p.discardedThisAction = [];
+  return cards.length > 0 ? cards.map((c) => c.toJSON() as CardData) : undefined;
+}
+
 /** Cards whose top ability ran inside an action (seek, Atium Duel), for the
  *  log popup to show next to the played card. */
 function resolvedCardsOf(events: Game["seekEvents"], playerIndex: number): CardData[] | undefined {
@@ -784,6 +791,8 @@ export class GameSession {
       case "advance_mission": return `Mission ${action.mission.name}`;
       case "refresh_metal": return `Refresh ${METAL_NAMES[action.metalIndex]} with ${action.card.name}`;
       case "play_item": return `Played ${action.card.name}`;
+      case "mission_fadrex": return "Fadrex City: paid 2 boxings to train";
+      case "mission_well": return "The Well";
       default: return null;
     }
   }
@@ -1151,6 +1160,7 @@ export class GameSession {
 
   private _attemptAction(action: GameActionInternal, playerIndex: number): Record<string, unknown> {
     const p = this.players[playerIndex] as WebPlayer;
+    p.discardedThisAction = []; // re-runs after a prompt start clean
     try {
       p.performAction(action, this.game);
     } catch (e) {
@@ -1228,6 +1238,8 @@ export class GameSession {
     if (eliminatedNames.length > 0) {
       effects.push(`eliminated ${eliminatedNames.join(", ")}`);
     }
+    const discarded = discardedOf(p);
+    if (discarded) effects.push(`discarded ${discarded.map((c) => c.name).join(", ")}`);
     if (source) {
       const log = this._logs[playerIndex];
       if (action.type === "buy" || action.type === "buy_with_boxings") {
@@ -1269,7 +1281,9 @@ export class GameSession {
         const text = effects.length > 0 ? `${source}: ${effects.join(", ")}` : source;
         log.push({ turn: this.game.turncount, text, actionType: action.type, metalIndex });
       } else if (effects.length > 0) {
-        log.push({ turn: this.game.turncount, text: `${source}: ${effects.join(", ")}`, actionType: action.type, metalIndex });
+        // Card-less actions that discard (The Well) show the discards on the eye.
+        log.push({ turn: this.game.turncount, text: `${source}: ${effects.join(", ")}`, actionType: action.type, metalIndex,
+          ...(discarded ? { cards: discarded } : {}) });
       }
     }
 
@@ -2144,7 +2158,9 @@ export class GameSession {
       // pass through there). Pushed after performAction so the entry
       // appears immediately under the bot's "End actions" line.
       const autoBoxings = action.type === "end_actions" ? Math.floor(bot.curMoney / 2) : 0;
+      bot.discardedThisAction = [];
       const result = originalPerform(action, g);
+      const botDiscards = discardedOf(bot);
       const resolvedCards = resolvedCardsOf(g.seekEvents.slice(seekStart), bi_captured);
       if (resolvedCards) logEntry.resolvedCards = resolvedCards;
       if (rankBefore !== null && action.type === "advance_mission") {
@@ -2174,6 +2190,10 @@ export class GameSession {
           effects = effects.filter((e) => !e.endsWith(" mission"));
         }
         if (effects.length > 0) logEntry.text = `${logEntry.text}: ${effects.join(", ")}`;
+      }
+      if (botDiscards) {
+        logEntry.text = `${logEntry.text} (discarded ${botDiscards.map((c) => c.name).join(", ")})`;
+        if (!logEntry.card) logEntry.cards = botDiscards;
       }
       if (autoBoxings > 0) {
         this._logs[bi_captured].push({

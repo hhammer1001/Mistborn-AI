@@ -47,7 +47,7 @@ function groupLog(logInput: LogEntry[]): Row[] {
 }
 
 function hasDetail(entry: LogEntry): boolean {
-  return !!(entry.card || entry.recap || entry.metalIndex !== undefined);
+  return !!(entry.card || entry.cards?.length || entry.recap || entry.metalIndex !== undefined);
 }
 
 export function ActivityLog({ log }: Props) {

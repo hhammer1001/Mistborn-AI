@@ -587,13 +587,23 @@ export class Player {
 
   /** Remove an ally + undo its on-play effects without checking cloudA. Used
    *  by `resolveAllyDefense` when the defender declines to spend a cloudA. */
+  /** Cards discarded by discardChosen during the current action, so the
+   *  session can say what was discarded. Session-managed; not game state. */
+  discardedThisAction?: Card[];
+
   applyKillAlly(ally: Ally) {
+    this.removeAllyFromPlay(ally);
+    this.deck.discard.push(ally);
+  }
+
+  /** Take an ally out of play, undoing its ongoing effect. The caller decides
+   *  where the card goes (discard when killed, market trash when eliminated). */
+  removeAllyFromPlay(ally: Ally) {
     if (ally.name === "Noble") this.extraBurn(-1);
     if (ally.name === "Crewleader") this.permDraw(-1);
     if (ally.name === "Smoker") this.smoking = false;
     const idx = this.allies.indexOf(ally);
     if (idx !== -1) this.allies.splice(idx, 1);
-    this.deck.discard.push(ally);
   }
 
   /** Cards in hand that could protect the given ally from being killed.
@@ -604,13 +614,24 @@ export class Player {
     );
   }
 
-  /** Eliminate up to `amount` cards from hand/discard. `offTurn`: the choice
-   *  is made during an opponent's turn (Urteau on a forced flare). */
+  /** Eliminate up to `amount` cards from hand, discard, or allies in play.
+   *  Choice indices: hand, then discard, then allies (see eliminateIn).
+   *  `offTurn`: the choice is made during an opponent's turn (Urteau on a
+   *  forced flare). */
   eliminate(amount: number, offTurn = false) {
     for (let i = 0; i < amount; i++) {
       const choice = offTurn ? this.offTurnEliminateIn() : this.eliminateIn(amount - i);
       if (choice === -1) break;
-      const removed = this.deck.eliminate(choice);
+      const pileSize = this.deck.hand.length + this.deck.discard.length;
+      let removed: Card;
+      if (choice >= pileSize) {
+        const ally = this.allies[choice - pileSize];
+        if (!ally) break;
+        this.removeAllyFromPlay(ally);
+        removed = ally;
+      } else {
+        removed = this.deck.eliminate(choice);
+      }
       // Record here (single self-deck elimination path) so BOT eliminations
       // count too — the session's diff-based recording only covers human
       // actions, which made bot eliminatedCounts read 0 forever.
@@ -664,6 +685,8 @@ export class Player {
   /** Discard one card chosen from discardOptions(): Funding hands back its
    *  money; an ally leaves play (undoing its on-play effect). */
   discardChosen(card: Card) {
+    // For the activity log (session reads and clears it around each action).
+    (this.discardedThisAction ??= []).push(card);
     if (card instanceof Ally && this.allies.includes(card)) {
       this.applyKillAlly(card);
       return;

@@ -56,6 +56,8 @@ function actionTag(actionType?: string): string | null {
       return "BURNED";
     case "flare_metal":
       return "FLARED";
+    case "mission_well":
+      return "DISCARDED";
     case "sense_block":
       return "SENSED";
     case "cloud_block":

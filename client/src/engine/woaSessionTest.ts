@@ -5,6 +5,8 @@
 import { GameSession, BACK_TO_TURN } from "./session";
 import { createCard, resetCardIds, type Action } from "./card";
 import { WOA_DECK } from "./data/woaDeck";
+import { MARKET_DECK } from "./data/marketDeck";
+import type { Ally } from "./card";
 import { Mission } from "./mission";
 import { MISSION_TIERS } from "./types";
 
@@ -218,6 +220,26 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
   st = play(s, "end_actions");
   s.assignDamage(0, -1);
   check("ending again works", me(s).curDamage === 0 || s.phase !== "damage");
+}
+
+// Eliminate can take an ally in play; its ongoing effect is undone.
+{
+  const s = newSession();
+  const noble = createCard(MARKET_DECK.find((d) => d.name === "Noble")!) as Ally;
+  me(s).allies.push(noble);
+  me(s).extraBurn(1); // Noble's on-play effect
+  const burnsBefore = me(s).burns;
+  const dec = createCard(MARKET_DECK.find((d) => d.name === "Deceive")!);
+  me(s).deck.hand.push(dec);
+  me(s).metalAvailable[5] = 1;
+  const st = play(s, "use_metal", dec.id);
+  const opts = (st.prompt?.options ?? []) as { index: number; cardId?: number; source?: string }[];
+  const opt = opts.find((o) => o.cardId === noble.id);
+  check("eliminate prompt lists the ally in play", st.prompt?.type === "eliminate" && opt?.source === "in play", JSON.stringify(st.prompt?.options));
+  s.respondToPrompt(0, "eliminate", [noble.id]);
+  check("ally eliminated: out of play, in the trash, burn bonus removed",
+    !me(s).allies.includes(noble) && s.game.market.discard.includes(noble)
+    && !me(s).deck.discard.includes(noble) && me(s).burns === burnsBefore - 1);
 }
 
 // Tripwire: leaving a prompt without answering it is recorded; answering isn't.

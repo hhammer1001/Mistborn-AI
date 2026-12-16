@@ -96,7 +96,14 @@ export function computeRecap(
     .map((e) => e.card!.name);
   if (bought.length) r.boughtCards = bought;
 
-  const boxingsGained = Math.max(0, nextOpp.boxings - prevOpp.boxings);
+  // Boxings bought this turn: each "Buy a boxing" plus the end-of-turn
+  // money → boxings trade. Not the net change, which hides boxings that
+  // were bought and then spent in the same turn.
+  let boxingsGained = 0;
+  for (const e of newBotEntries) {
+    if (e.actionType === "buy_boxing") boxingsGained += 1;
+    else if (e.actionType === "auto_boxing") boxingsGained += Number(/→ (\d+) boxing/.exec(e.text)?.[1] ?? 0);
+  }
   if (boxingsGained > 0) r.boxingsGained = boxingsGained;
 
   let missionDelta = 0;

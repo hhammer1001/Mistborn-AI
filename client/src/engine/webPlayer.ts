@@ -19,6 +19,9 @@ import type { GameActionInternal } from "./types";
  *  so the UI can collect every pick in one toggle list. */
 const MULTI_PICK_KINDS = new Set(["traverse_discard", "electrum_discard"]);
 
+/** pickCardIn kinds whose options are shown most expensive first. */
+const SORT_BY_COST_KINDS = new Set(["homeland"]);
+
 export class WebPlayer extends Player {
   _promptQueues: Record<string, (number | boolean)[]> = {};
   /** Null until the defender has been prompted for the current advance_mission.
@@ -91,7 +94,7 @@ export class WebPlayer extends Player {
 
     const h = this.deck.hand.length;
     const d = this.deck.discard.length;
-    if (h + d === 0) return -1;
+    if (h + d + this.allies.length === 0) return -1;
 
     const options: PromptOption[] = [];
     for (let i = 0; i < this.deck.hand.length; i++) {
@@ -102,6 +105,10 @@ export class WebPlayer extends Player {
     for (let i = 0; i < this.deck.discard.length; i++) {
       const c = this.deck.discard[i];
       options.push({ index: i + h, name: c.name, source: "discard", cardId: c.id });
+    }
+    for (let i = 0; i < this.allies.length; i++) {
+      const a = this.allies[i];
+      options.push({ index: i + h + d, name: a.name, source: "in play", cardId: a.id, card: a.toJSON() });
     }
     if (options.length === 0) return -1;
     options.push({ index: -1, name: "Skip", source: "skip" });
@@ -303,6 +310,8 @@ export class WebPlayer extends Player {
     const options: PromptOption[] = cards.map((c, i) => ({
       index: i, name: c.name, cost: c.cost, cardId: c.id, source: "choice", card: c.toJSON(),
     }));
+    // Display order only (each option keeps its index): most expensive first.
+    if (SORT_BY_COST_KINDS.has(kind)) options.sort((a, b) => Number(b.cost ?? 0) - Number(a.cost ?? 0));
     if (optional) options.push({ index: -1, name: "Skip", source: "skip" });
     const e = new PromptNeeded(kind, options, context);
     // Repeat-until-Skip discards pick any number of the listed cards at once.
