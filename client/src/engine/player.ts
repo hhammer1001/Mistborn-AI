@@ -590,6 +590,9 @@ export class Player {
   /** Cards discarded by discardChosen during the current action, so the
    *  session can say what was discarded. Session-managed; not game state. */
   discardedThisAction?: Card[];
+  /** What opponents did in response to this player's forced flares /
+   *  discards during the current action ("Bot flared Pewter"), for the log. */
+  forcedOutcomesThisAction?: string[];
 
   applyKillAlly(ally: Ally) {
     this.removeAllyFromPlay(ally);
@@ -1090,6 +1093,7 @@ export class Player {
     if (target === this || target.metalTokens[m] !== 0) return false;
     target.metalTokens[m] = 2;
     this.woa.oppLoss += 1;
+    (this.forcedOutcomesThisAction ??= []).push(`${target.name} flared ${METAL_NAMES[m]}`);
     target.urteauOnFlare(true);
     // Koloss triggers on any Pewter flare, including forced off-turn ones.
     // Off-turn draws wait for the owner's turn like end-of-turn draws.
@@ -1100,11 +1104,15 @@ export class Player {
   /** `target` discards a card of their choosing from their (next-turn) hand. */
   forceDiscard(target: Player): boolean {
     const idx = target.forcedDiscardIn(`${this.name}: discard a card from your hand`);
-    if (idx < 0 || idx >= target.deck.hand.length) return false;
+    if (idx < 0 || idx >= target.deck.hand.length) {
+      (this.forcedOutcomesThisAction ??= []).push(`${target.name} had nothing to discard`);
+      return false;
+    }
     const [card] = target.deck.hand.splice(idx, 1);
     card.pending = false;
     target.deck.discard.push(card);
     this.woa.oppLoss += 1;
+    (this.forcedOutcomesThisAction ??= []).push(`${target.name} discarded ${card.name}`);
     return true;
   }
 

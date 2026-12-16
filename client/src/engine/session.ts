@@ -227,6 +227,13 @@ function discardedOf(p: Player): CardData[] | undefined {
   return cards.length > 0 ? cards.map((c) => c.toJSON() as CardData) : undefined;
 }
 
+/** What opponents did in response to the action's forced flares/discards. */
+function forcedOutcomesOf(p: Player): string[] {
+  const out = p.forcedOutcomesThisAction ?? [];
+  p.forcedOutcomesThisAction = [];
+  return out;
+}
+
 /** Cards whose top ability ran inside an action (seek, Atium Duel), for the
  *  log popup to show next to the played card. */
 function resolvedCardsOf(events: Game["seekEvents"], playerIndex: number): CardData[] | undefined {
@@ -1161,6 +1168,7 @@ export class GameSession {
   private _attemptAction(action: GameActionInternal, playerIndex: number): Record<string, unknown> {
     const p = this.players[playerIndex] as WebPlayer;
     p.discardedThisAction = []; // re-runs after a prompt start clean
+    p.forcedOutcomesThisAction = [];
     try {
       p.performAction(action, this.game);
     } catch (e) {
@@ -1240,6 +1248,7 @@ export class GameSession {
     }
     const discarded = discardedOf(p);
     if (discarded) effects.push(`discarded ${discarded.map((c) => c.name).join(", ")}`);
+    effects.push(...forcedOutcomesOf(p));
     if (source) {
       const log = this._logs[playerIndex];
       if (action.type === "buy" || action.type === "buy_with_boxings") {
@@ -2159,8 +2168,10 @@ export class GameSession {
       // appears immediately under the bot's "End actions" line.
       const autoBoxings = action.type === "end_actions" ? Math.floor(bot.curMoney / 2) : 0;
       bot.discardedThisAction = [];
+      bot.forcedOutcomesThisAction = [];
       const result = originalPerform(action, g);
       const botDiscards = discardedOf(bot);
+      const botForced = forcedOutcomesOf(bot);
       const resolvedCards = resolvedCardsOf(g.seekEvents.slice(seekStart), bi_captured);
       if (resolvedCards) logEntry.resolvedCards = resolvedCards;
       if (rankBefore !== null && action.type === "advance_mission") {
@@ -2195,6 +2206,7 @@ export class GameSession {
         logEntry.text = `${logEntry.text} (discarded ${botDiscards.map((c) => c.name).join(", ")})`;
         if (!logEntry.card) logEntry.cards = botDiscards;
       }
+      if (botForced.length > 0) logEntry.text = `${logEntry.text} (${botForced.join(", ")})`;
       if (autoBoxings > 0) {
         this._logs[bi_captured].push({
           turn: botTurn,

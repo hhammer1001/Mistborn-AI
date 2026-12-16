@@ -295,4 +295,21 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
     top3.every((n) => log.some((e) => e.text.startsWith(`Atium Duel: used ${n}`) && e.card?.name === n)));
 }
 
+// Without a Trace, opponent option: the log says what the opponent did.
+{
+  const s = newSession();
+  const wat = give(s, "Without a Trace");
+  me(s).metalAvailable[3] = 1;
+  let st = play(s, "use_metal", wat.id);
+  const opts = st.prompt!.options;
+  const oppOpt = opts.find((o) => /opponent|flare/i.test(o.name ?? "")) ?? opts[1];
+  st = respond(s, st.prompt!, oppOpt.index);
+  for (let i = 0; i < 10 && st.prompt; i++) st = respond(s, st.prompt, st.prompt.options[0].index);
+  const log = (s.getState(0) as unknown as { playerLog: { text: string }[] }).playerLog;
+  const opp = s.players[1].name;
+  check("log reports the opponent's flare or discard",
+    log.some((e) => new RegExp(`${opp} (flared \\w+|discarded .+|had nothing to discard)`).test(e.text)),
+    JSON.stringify({ labels: opts.map((o) => o.name), log: log.map((e) => e.text) }));
+}
+
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
