@@ -1,0 +1,40 @@
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_bb7db316bfef91 97,109-111
+  s_f348860763024f::t_4a061afe11d0ff 314
+  s_f348860763024f::t_f351d878a34126 22-24,313
+  s_f348860763024f::t_746043aaa371cb 112
+client/src/engine/player.ts
+  s_f348860763024f::t_8f9aa0d44e65ee 590-593,688-689
+  s_f348860763024f::t_bb7db316bfef91 595-601,617-620,625-634
+client/src/components/ActivityLog.tsx
+  s_f348860763024f::t_ef452983d6286d 50
+client/src/hooks/useTurnSideEffects.ts
+  s_f348860763024f::t_eb690e96bc0c09 99-106
+client/src/components/LogDetailPopup.tsx
+  s_f348860763024f::t_ef452983d6286d 59-60
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_75ca82c11a55dc 235-237
+  s_f348860763024f::t_51dff954e14341 8-9,225-234,238-242
+  s_f348860763024f::t_451c56f1e69189 243-244
+client/src/engine/session.ts
+  s_f348860763024f::t_e7106bca8f1f75 2194,2196
+  s_f348860763024f::t_195f75471f3ca1 795,2195
+  s_f348860763024f::t_8f9aa0d44e65ee 223-229,794,1163,1241-1242,1284-1286,2161,2163
+  s_f348860763024f::t_5f8e698799ffba 2197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "460b34d34da2bd8724a6cd3e81183d286685fb4a",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
