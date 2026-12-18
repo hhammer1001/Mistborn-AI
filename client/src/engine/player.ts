@@ -532,12 +532,12 @@ export class Player {
   }
 
   /** React side effects (Intrude): flare the printed metal off-turn (spent
-   *  until refreshed) and draw. The draw is deferred like an end-of-turn
+   *  until refreshed, Urteau/Koloss trigger) and draw. The draw is deferred like an end-of-turn
    *  draw so allies/funding wait for the owner's next turn. */
   onReactUsed(card: Action) {
     const m = card.def.reactFlare;
     if (m === undefined) return;
-    if (this.metalTokens[m] === 0) this.metalTokens[m] = 2;
+    this.flareOffTurn(m);
     const n = card.def.reactDraw ?? 0;
     if (n > 0) this.deck.draw(n, this, { deferred: true });
   }
@@ -1091,14 +1091,21 @@ export class Player {
    *  Returns true when the token was actually unused (and is now spent). */
   forceFlare(target: Player, m: number): boolean {
     if (target === this || target.metalTokens[m] !== 0) return false;
-    target.metalTokens[m] = 2;
     this.woa.oppLoss += 1;
     (this.forcedOutcomesThisAction ??= []).push(`${target.name} flared ${METAL_NAMES[m]}`);
-    target.urteauOnFlare(true);
-    // Koloss triggers on any Pewter flare, including forced off-turn ones.
-    // Off-turn draws wait for the owner's turn like end-of-turn draws.
-    if (m === 0 && target.hasAlly("Koloss")) target.deck.draw(1, target, { deferred: true });
+    target.flareOffTurn(m);
     return true;
+  }
+
+  /** Flare metal `m` on another player's turn (forced, or Intrude's react):
+   *  the token is spent until refreshed and gives no metal now, but flare
+   *  triggers still fire — Urteau, and Koloss (draw deferred to this
+   *  player's next turn like an end-of-turn draw). */
+  flareOffTurn(m: number) {
+    if (this.metalTokens[m] !== 0) return;
+    this.metalTokens[m] = 2;
+    this.urteauOnFlare(true);
+    if (m === 0 && this.hasAlly("Koloss")) this.deck.draw(1, this, { deferred: true });
   }
 
   /** `target` discards a card of their choosing from their (next-turn) hand. */

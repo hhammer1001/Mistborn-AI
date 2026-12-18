@@ -5,6 +5,8 @@ import { GameSession } from "./session";
 import { createCard, resetCardIds, Action } from "./card";
 import type { GameActionInternal } from "./types";
 import { WOA_DECK } from "./data/woaDeck";
+import { MISSION_TIERS } from "./types";
+import { Mission } from "./mission";
 
 let fails = 0;
 const check = (name: string, cond: boolean, detail = "") => {
@@ -75,6 +77,50 @@ const make = (name: string) => createCard(WOA_DECK.find((d) => d.name === name)!
   const botLog = (s.getState(0) as unknown as { botLog: { text: string }[] }).botLog;
   check("bot log shows Without a Trace once", botLog.filter((e) => e.text.startsWith("Used ability 1 of Without a Trace")).length === 1,
     JSON.stringify(botLog.map((e) => e.text)));
+}
+
+// 3. Bot advances a mission; I block with Intrude while holding Urteau → the
+//    Intrude Tin flare offers Urteau's eliminate, and the bot's turn resumes.
+{
+  resetCardIds();
+  const s = new GameSession({
+    players: [{ kind: "human", name: "Me", character: "Kelsier" }, { kind: "bot_twonky", name: "Bot", character: "Vin" }],
+    firstPlayer: 0, seed: 7, woa: true,
+  });
+  const [me, bot] = s.players;
+  s.game.missions[2] = new Mission("Urteau", s.game, MISSION_TIERS["Urteau"]);
+  s.game.missions[2].playerRanks[0] = 12;
+  const intrude = make("Intrude") as Action;
+  let fired = false;
+  const orig = bot.selectAction.bind(bot);
+  bot.selectAction = (actions: GameActionInternal[], g) => {
+    if (!fired) {
+      fired = true;
+      me.deck.hand.push(intrude); // my turn's cleanup already ran
+      me.metalTokens[1] = 0;
+      bot.curMission = Math.max(bot.curMission, 1);
+      return { type: "advance_mission", index: 0, mission: s.game.missions[0] } as GameActionInternal;
+    }
+    return orig(actions, g);
+  };
+  const end = (s.getState(0) as unknown as State).availableActions.find((x) => x.type === "end_actions")!;
+  let st = s.playAction(0, end.index) as unknown as State;
+  if (st.phase === "damage") st = s.assignDamage(0, -1) as unknown as State;
+  check("bot advance asks me for sense", s.phase === "sense_defense", s.phase);
+  const elimBefore = me.eliminatedCardNames.length;
+  st = s.resolveSense(0, [intrude.id]) as unknown as State;
+  st = s.getState(0) as unknown as State;
+  check("Intrude's flare offers Urteau's eliminate", s.phase === "awaiting_prompt" && st.prompt?.type === "urteau_eliminate",
+    `${s.phase} ${st.prompt?.type}`);
+  const pick = st.prompt!.options.find((o) => o.index >= 0)!;
+  st = s.respondToPrompt(0, "urteau_eliminate", pick.index) as unknown as State;
+  check("card eliminated, tin spent, Intrude used",
+    me.eliminatedCardNames.length === elimBefore + 1 && me.metalTokens[1] === 2 && !me.deck.hand.includes(intrude),
+    JSON.stringify({ e: me.eliminatedCardNames.length - elimBefore, t: me.metalTokens, inDiscard: me.deck.discard.includes(intrude), inHand: me.deck.hand.includes(intrude), inDeck: me.deck.cards.includes(intrude) }));
+  check("bot finished its turn, back to me", s.phase === "actions" && s.activePlayer === 0, `${s.phase} ap=${s.activePlayer}`);
+  const myLog = (s.getState(0) as unknown as { playerLog: { text: string }[] }).playerLog;
+  check("sense block logged once", myLog.filter((e) => e.text.startsWith("Used Intrude to block")).length === 1,
+    JSON.stringify(myLog.map((e) => e.text)));
 }
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

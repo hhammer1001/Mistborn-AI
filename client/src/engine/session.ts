@@ -338,7 +338,10 @@ export class GameSession {
    *  off-turn prompt (online play). Null otherwise. */
   private _prompt_actor: 0 | 1 | null = null;
   /** Bot action paused for a human defender's off-turn prompt answer. */
-  private _pending_bot_prompt: { action: GameActionInternal } | null = null;
+  /** `senseCardId` set when the paused action is a bot advance the human
+   *  defender answered with a sense card (null = let through): the resume
+   *  replays it through _performBotAdvanceWithSense. */
+  private _pending_bot_prompt: { action: GameActionInternal; senseCardId?: number | null } | null = null;
   private _cached_raw: GameActionInternal[] | null = null;
   private _cloud_damage = 0;
   private _defender_hp_at_turn_start: number | null = null;
@@ -1078,6 +1081,10 @@ export class GameSession {
         opp.senseCards().length > 0
       ) {
         this._pending_advance_action = action;
+        // resolveSense runs it via _attemptAction, which may pause on an
+        // off-turn prompt (Urteau) and replay by this index.
+        this._pending_action_index = actionIndex;
+        this._accumulated_responses = [];
         this.phase = "sense_defense";
         this.activePlayer = oppIndex;
         return this._returnState(playerIndex);
@@ -1381,7 +1388,12 @@ export class GameSession {
     this._cached_raw = raw;
     const action = this._cached_raw[this._pending_action_index];
     this._applyPromptResponses();
-    return this._attemptAction(action, actor);
+    const result = this._attemptAction(action, actor);
+    // A sense answer replayed through the prompt is spent once it completes.
+    if (!this._pending_prompt) {
+      for (const pl of this.players) if (pl instanceof WebPlayer) pl._sense_flag = null;
+    }
+    return result;
   }
 
   /** Answer a multi-pick prompt (PromptNeeded.multi) with every picked card
@@ -1466,9 +1478,10 @@ export class GameSession {
     this.activePlayer = turn.botIndex;
     this._pushActionEvent("prompt", playerIndex, { promptType, value });
 
-    if (this._performBotAction(pending.action, turn.botIndex, turn.defenderIndex)) {
-      return this._returnState(playerIndex);
-    }
+    const paused = pending.senseCardId !== undefined
+      ? this._performBotAdvanceWithSense(pending.action, turn.botIndex, turn.defenderIndex, pending.senseCardId)
+      : this._performBotAction(pending.action, turn.botIndex, turn.defenderIndex);
+    if (paused) return this._returnState(playerIndex);
     if (pending.action.type === "end_actions") {
       if (this._drainBotPendingKills()) return this._returnState(playerIndex);
     } else if (this._runBotActionsStep()) {
@@ -1695,13 +1708,15 @@ export class GameSession {
    *  advance through bot.performAction (which logs + drains deck events),
    *  logs the block, then clears the flag so the next advance re-decides.
    *  Shared by resolveSense (the prompted advance) and _runBotActionsStep
-   *  (queue auto-consumed advances). */
+   *  (queue auto-consumed advances). Returns true when the advance paused on
+   *  an off-turn prompt for the defender (Urteau after Intrude's flare);
+   *  respondToPrompt resumes it via _resumeBotPrompt. */
   private _performBotAdvanceWithSense(
     advance: GameActionInternal,
     attackerIndex: 0 | 1,
     defenderIndex: 0 | 1,
     cardId: number | null,
-  ): void {
+  ): boolean {
     const defender = this.players[defenderIndex] as WebPlayer;
     defender._sense_flag = cardId ?? -1;
     let usedSenseCard: Action | undefined = undefined;
@@ -1710,7 +1725,11 @@ export class GameSession {
         (c): c is Action => c.id === cardId && defender.isSenseCard(c),
       );
     }
-    this.players[attackerIndex].performAction(advance, this.game);
+    if (this._performBotAction(advance, attackerIndex, defenderIndex)) {
+      this._pending_bot_prompt!.senseCardId = cardId;
+      defender._sense_flag = null;
+      return true;
+    }
     if (usedSenseCard) {
       const senseValue = parseInt(usedSenseCard.data[10], 10);
       this._logs[defenderIndex].push({
@@ -1724,6 +1743,7 @@ export class GameSession {
       });
     }
     defender._sense_flag = null;
+    return false;
   }
 
   /** Resolve a sense-defense prompt. `cardIds` is the modal's selection:
@@ -1760,7 +1780,9 @@ export class GameSession {
       // loop / damage step from where it paused — queued cards auto-block
       // further advances inside _runBotActionsStep.
       if (this._bot_turn) {
-        this._performBotAdvanceWithSense(pending, attackerIndex, playerIndex as 0 | 1, cardId);
+        if (this._performBotAdvanceWithSense(pending, attackerIndex, playerIndex as 0 | 1, cardId)) {
+          return this._returnState(playerIndex);
+        }
         if (this._runBotActionsStep()) return this._returnState(playerIndex);
         this._bot_turn.step = "damage";
         if (this._runBotDamageStep()) return this._returnState(playerIndex);
@@ -1776,9 +1798,15 @@ export class GameSession {
           (c): c is Action => c.id === cardId && defender.isSenseCard(c),
         );
       }
+      // A paused replay restores the pre-action snapshot: keep the sense
+      // answer in it so the replay blocks with the same card.
+      if (this._preActionSnapshot) this._preActionSnapshot.players[playerIndex].senseFlag = defender._sense_flag;
       this._resolvingSense = true;
       const result = this._attemptAction(pending, attackerIndex);
       this._resolvingSense = false;
+      // Paused on the defender's off-turn prompt: respondToPrompt finishes
+      // the advance (its own log entry names the sense card) and clears the flag.
+      if (this._pending_prompt) return result;
 
       if (usedSenseCard) {
         const senseValue = parseInt(usedSenseCard.data[10], 10);
@@ -2276,7 +2304,7 @@ export class GameSession {
           if (this._senseQueue.length > 0) {
             // Pre-committed in the modal: block this advance without prompting.
             const cardId = this._senseQueue.shift()!;
-            this._performBotAdvanceWithSense(action, turn.botIndex, turn.defenderIndex, cardId);
+            if (this._performBotAdvanceWithSense(action, turn.botIndex, turn.defenderIndex, cardId)) return true;
             if (bot.curMission > missionBefore) this._senseMissionAdded = true;
             continue;
           }

@@ -88,28 +88,33 @@ export class WebPlayer extends Player {
     return false;
   }
 
-  override eliminateIn(remaining = 1): number {
-    const resp = this._getQueueResponse("eliminate");
-    if (resp !== undefined) return Number(resp);
-
+  /** Cards Player.eliminate can take: hand, discard, then allies in play
+   *  (indices in that order). The card being played is left out. */
+  private _eliminateOptions(): PromptOption[] {
     const h = this.deck.hand.length;
     const d = this.deck.discard.length;
-    if (h + d + this.allies.length === 0) return -1;
-
     const options: PromptOption[] = [];
-    for (let i = 0; i < this.deck.hand.length; i++) {
+    for (let i = 0; i < h; i++) {
       const c = this.deck.hand[i];
       if (this._active_card && c.id === this._active_card.id) continue;
-      options.push({ index: i, name: c.name, source: "hand", cardId: c.id });
+      options.push({ index: i, name: c.name, source: "hand", cardId: c.id, card: c.toJSON() });
     }
-    for (let i = 0; i < this.deck.discard.length; i++) {
+    for (let i = 0; i < d; i++) {
       const c = this.deck.discard[i];
-      options.push({ index: i + h, name: c.name, source: "discard", cardId: c.id });
+      options.push({ index: i + h, name: c.name, source: "discard", cardId: c.id, card: c.toJSON() });
     }
     for (let i = 0; i < this.allies.length; i++) {
       const a = this.allies[i];
       options.push({ index: i + h + d, name: a.name, source: "in play", cardId: a.id, card: a.toJSON() });
     }
+    return options;
+  }
+
+  override eliminateIn(remaining = 1): number {
+    const resp = this._getQueueResponse("eliminate");
+    if (resp !== undefined) return Number(resp);
+
+    const options = this._eliminateOptions();
     if (options.length === 0) return -1;
     options.push({ index: -1, name: "Skip", source: "skip" });
     const max = Math.min(remaining, options.length - 1);
@@ -364,11 +369,7 @@ export class WebPlayer extends Player {
     if (!this._offTurnPromptsAllowed()) return -1;
     const resp = this._getQueueResponse("urteau_eliminate");
     if (resp !== undefined) return Number(resp);
-    const h = this.deck.hand.length;
-    const options: PromptOption[] = [
-      ...this.deck.hand.map((c, i) => ({ index: i, name: c.name, source: "hand", cardId: c.id, card: c.toJSON() })),
-      ...this.deck.discard.map((c, i) => ({ index: i + h, name: c.name, source: "discard", cardId: c.id, card: c.toJSON() })),
-    ];
+    const options = this._eliminateOptions();
     if (options.length === 0) return -1;
     options.push({ index: -1, name: "Skip", source: "skip" });
     throw new PromptNeeded("urteau_eliminate", options, "Urteau: you flared a metal — eliminate a card?", this.turnOrder);
