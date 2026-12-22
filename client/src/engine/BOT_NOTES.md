@@ -1791,3 +1791,31 @@ SquashV3, WoA, paired n=4800 unless noted. Nothing makes buying it pay.
   -2.0 filler; +Money 2 still -4.0 / -1.2. "+draw a card" loops forever
   when the deck is tiny (draws itself back) — would need a once-per-turn
   wording. The cost is the hand slot, not the price.
+
+## Spend-over-save + seat-1 re-tune (2026-12-22)
+
+From mining Henry's Prodigy games: he buys on most turns while Anvil saves.
+All numbers are paired-seed A/Bs, flips = won/lost.
+
+**Spend-over-save (Prodigy only, base game).** When Anvil would end its turn
+or bank a boxing with a non-rejected buy affordable, it buys. Prodigy +1.0pp
+(12000 pairs, +688/-577, z 3.1). Other characters at 3000 pairs: Vin z -2.8,
+Kar -2.6, Empress -1.5, Elend -1.4, Marsh -0.5, Zane -0.3. Kelsier (+2.4) and
+Shan (+1.6) did not replicate on 6000 fresh pairs (+0.9 / -0.9).
+
+**Seat-1 policy re-tune.** anvilEvolve with knobs, started from the committed
+policies, 4-6 generations plus 5 more after a restart. Seven of nine slots
+beat the zero genome, but the gate that matters is against the LIVE policy:
+
+| Char | 3200 pairs | 6000 fresh | WoA, 3200 |
+|---|---|---|---|
+| Elend | z +4.4 | +3.4pp, +776/-574, z 5.5 | +2.7pp, z 3.6 |
+| Vin | z +2.6 | +2.7pp, +731/-570, z 4.5 | +2.4pp, z 3.2 |
+| Empress | z +2.0 | z -0.5, rejected | |
+
+Marsh, Kar, Prodigy and Kelsier showed no gain over live (z +1.0, +0.9, +0.1,
+-1.2); Shan and Zane failed the zero gate. Shipped: second/Elend, second/Vin.
+
+**Tried and rejected for Prodigy:** forcing any affordable buy (45 -> 22%),
+banning flares (-13pp) or refreshes after turn 2 (-34pp), and biasing toward
+Henry's mission order (z +1.8, then -1.9 on fresh seeds).
