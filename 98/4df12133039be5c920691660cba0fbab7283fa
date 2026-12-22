@@ -1,0 +1,30 @@
+client/src/engine/anvilBot.ts
+  s_27e19c279e301c::t_a87ecfb822f828 612-614
+  s_27e19c279e301c::t_3c68f0d720878a 611
+  s_27e19c279e301c::t_f482a247ffb8c7 604-610,615-625
+  s_27e19c279e301c::t_73e6aaf1bf7e9b 666,889
+client/src/engine/data/anvil_policy.json
+  s_27e19c279e301c::t_a87ecfb822f828 601-602,604-605,607-609,612-620,622-648,651-654,657-663,872-938
+client/src/engine/BOT_NOTES.md
+  s_27e19c279e301c::t_a87ecfb822f828 1794-1821
+client/src/engine/data/anvil_evolve/second_Elend.retune1217b.json
+  s_27e19c279e301c::t_428a63988baed5 1-80
+client/src/engine/data/anvil_evolve/second_Vin.retune1217b.json
+  s_27e19c279e301c::t_b77539c5982dd4 1-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "984df12133039be5c920691660cba0fbab7283fa",
+  "prompts": {},
+  "sessions": {
+    "s_27e19c279e301c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946e2e18-2ac6-4207-a54d-ebc0b4cbd0d0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
