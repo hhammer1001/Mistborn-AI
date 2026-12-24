@@ -125,6 +125,7 @@ export function PastMatchView({ matchId, userId, onBack, onReplay }: Props) {
         log={log}
         youWon={youWon}
         backLabel="Back to Ministry"
+        reviewSource={match.actionLog ? { match, players, seat: effectivePerspective } : null}
         onBack={onBack}
       />
       {replayPickerOpen && (

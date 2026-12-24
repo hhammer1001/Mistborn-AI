@@ -5,7 +5,7 @@
  * Matches store the root seed + a structured actionLog where human moves map
  * 1:1 to GameSession entry-points and bot moves regenerate from the seed
  * (session.ts ActionEvent docs). We rebuild each match in a fresh
- * GameSession, feed the recorded human events, and capture dual-phase
+ * GameSession (matchReplay.ts), and capture dual-phase
  * feature rows at every turn boundary (game.attack), exactly like
  * valueDataGen.
  *
@@ -22,42 +22,21 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs";
-import { GameSession, opponentTypeToKind } from "./session";
+import type { GameSession } from "./session";
+import { replaySavedMatch, type MatchPlayerRow, type MatchRow, type ReplayEvent } from "./matchReplay";
 import type { Game } from "./game";
 import type { Player } from "./player";
-import { resetCardIds } from "./card";
 import { SquashV3Bot } from "./squashV3Bot";
 import { AnvilSecondBot, ThinningConfig } from "./anvilBot";
 import { featurize } from "./valueModel";
+
+export type { ReplayEvent };
 
 const APP_ID = "f31200dd-1c19-4cb6-9187-2e4cf731bb55";
 const HENRY_USER_ID = "a8115d46-6e2c-4b84-a964-1246d2d9d564";
 const TOKEN_PATH = new URL("../../../.claude/skills/analyze-bot-games/token.local.txt", import.meta.url).pathname;
 const DATA_DIR = new URL("./data/value_data_henry/", import.meta.url).pathname;
 const MATCHES_JSON = `${DATA_DIR}henry_matches.json`;
-
-export interface MatchRow {
-  id: string;
-  kind: string;
-  botStrategy?: string;
-  victoryType?: string;
-  winnerIndex?: number;
-  firstPlayerIndex?: number;
-  forfeiter?: number | null;
-  turnCount?: number;
-  seed?: number;
-  createdAt?: number | string;
-  actionLog?: { type: string; playerIndex: 0 | 1; args: Record<string, unknown>; turncount: number }[];
-}
-export interface MatchPlayerRow {
-  matchId: string;
-  playerIndex: number;
-  userId?: string;
-  character: string;
-  isBot?: boolean;
-  training?: number;
-  missionRanks?: number[];
-}
 
 async function fetchAll(): Promise<void> {
   const token = readFileSync(TOKEN_PATH, "utf8").trim();
@@ -117,99 +96,27 @@ export interface ReplayResult {
   rows: Row[];
 }
 
-export type ReplayEvent = { type: string; playerIndex: 0 | 1; args: Record<string, unknown>; turncount: number };
-
-/** Replay one recorded match. `onHumanEvent` (if given) fires BEFORE each
- * human-originated event is applied — the session is exactly at the state
- * where the human made that decision. Used by the divergence analyzer. */
+/** Replay one recorded match and collect value-model rows. `v2Mode` turns off
+ * SquashV3's behavior flags (= exact SquashV2) for pre-V3 recordings. */
 export function replayMatch(
   m: MatchRow,
   mps: MatchPlayerRow[],
   v2Mode: boolean,
   onHumanEvent?: (session: GameSession, ev: ReplayEvent, humanIndex: number) => void,
 ): ReplayResult {
-  const p0 = mps.find((p) => p.playerIndex === 0);
-  const p1 = mps.find((p) => p.playerIndex === 1);
-  if (!p0 || !p1 || m.seed === undefined || !m.actionLog?.length) return { ok: false, reason: "missing data", rows: [] };
-  const henryIndex = p0.userId === HENRY_USER_ID ? 0 : 1;
-  const humanIndex = p0.isBot ? 1 : 0;
-  const botIndex = 1 - humanIndex;
-  const botKind = opponentTypeToKind(m.botStrategy ?? "hulk");
-
-  // Pre-SquashV3 replays: disable V3's behavior flags => exact SquashV2.
+  const henryIndex = mps.find((p) => p.playerIndex === 0)?.userId === HENRY_USER_ID ? 0 : 1;
+  const humanIndex = mps.find((p) => p.playerIndex === 0)?.isBot ? 1 : 0;
   const flags = {
     nopen: SquashV3Bot.flagRaceNoPenalty, cardPlay: SquashV3Bot.flagCardPlay,
   };
   if (v2Mode) { SquashV3Bot.flagRaceNoPenalty = false; SquashV3Bot.flagCardPlay = false; }
-
   const rows: Row[] = [];
   try {
-    resetCardIds();
-    const players = [
-      { kind: "human" as const, name: "Henry", character: p0.character },
-      { kind: botKind, name: "Bot", character: p1.character },
-    ];
-    if (humanIndex === 1) {
-      players.reverse();
-      players[0].kind = botKind; players[0].character = p0.character;
-      players[1].kind = "human" as const; players[1].character = p1.character;
-    }
-    const session = new GameSession({
-      seed: m.seed,
-      firstPlayer: (m.firstPlayerIndex ?? 0) as 0 | 1,
-      players: players as [typeof players[0], typeof players[1]],
+    const { ok, reason } = replaySavedMatch(m, mps, {
+      onStart: (s) => hookCapture(s.game, rows, henryIndex),
+      onEvent: (s, ev) => { if (ev.playerIndex === humanIndex) onHumanEvent?.(s, ev, humanIndex); },
     });
-    hookCapture(session.game, rows, henryIndex);
-
-    for (const ev of m.actionLog) {
-      if (ev.type === "bot_action") continue; // regenerated deterministically
-      if (ev.type === "diagnostic") continue; // tripwire note, not a move
-      if (session.phase === "game_over") break;
-      if (onHumanEvent && ev.playerIndex === humanIndex) onHumanEvent(session, ev as ReplayEvent, humanIndex);
-      const a = ev.args ?? {};
-      let r: Record<string, unknown>;
-      switch (ev.type) {
-        case "action": r = session.playAction(ev.playerIndex, a.actionIndex as number); break;
-        case "composite": r = session.playComposite(ev.playerIndex, a.firstIndex as number, a.secondMatch as { code: number; cardIds?: number[] }); break;
-        case "advance_all": r = session.advanceAllMission(ev.playerIndex, a.missionName as string); break;
-        case "prompt": r = session.respondToPrompt(ev.playerIndex, a.promptType as string, a.value as number | boolean); break;
-        case "damage": r = session.assignDamage(ev.playerIndex, a.targetIndex as number); break;
-        case "ally_defense": r = session.resolveAllyDefense(ev.playerIndex, a.cardId as number); break;
-        case "sense": r = session.resolveSense(ev.playerIndex, a.cardId == null ? [] : [a.cardId as number]); break;
-        case "cloud": r = session.resolveCloud(ev.playerIndex, (a.cardIds ?? []) as number[]); break;
-        case "forfeit": r = session.forfeit(ev.playerIndex); break;
-        default: return { ok: false, reason: `unknown event ${ev.type}`, rows: [] };
-      }
-      if (r && typeof r === "object" && "error" in r && r.error) {
-        return { ok: false, reason: `event rejected: ${ev.type} (${String(r.error)})`, rows: [] };
-      }
-    }
-
-    // Fidelity gate vs stored ground truth.
-    const g = session.game;
-    const storedWinner = m.winnerIndex;
-    const gotWinner = g.winner ? g.winner.turnOrder : null;
-    if (m.forfeiter == null || m.forfeiter < 0) {
-      if (gotWinner !== storedWinner) return { ok: false, reason: `winner mismatch (${gotWinner} vs ${storedWinner})`, rows: [] };
-      if ((m.victoryType ?? "") !== g.victoryType) return { ok: false, reason: `victoryType mismatch`, rows: [] };
-    }
-    if (m.turnCount !== undefined && Math.abs(g.turncount - m.turnCount) > 0) {
-      return { ok: false, reason: `turnCount mismatch (${g.turncount} vs ${m.turnCount})`, rows: [] };
-    }
-    for (const mp of [p0, p1]) {
-      if (mp.missionRanks) {
-        const got = g.missions.map((mi) => mi.playerRanks[mp.playerIndex]);
-        if (JSON.stringify(got) !== JSON.stringify(mp.missionRanks)) {
-          return { ok: false, reason: `missionRanks mismatch p${mp.playerIndex}`, rows: [] };
-        }
-      }
-      if (mp.training !== undefined && g.players[mp.playerIndex].training !== mp.training) {
-        return { ok: false, reason: `training mismatch p${mp.playerIndex}`, rows: [] };
-      }
-    }
-    return { ok: true, rows };
-  } catch (e) {
-    return { ok: false, reason: `exception: ${(e as Error).message?.slice(0, 80)}`, rows: [] };
+    return { ok, reason, rows: ok ? rows : [] };
   } finally {
     SquashV3Bot.flagRaceNoPenalty = flags.nopen;
     SquashV3Bot.flagCardPlay = flags.cardPlay;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import "./App.css";
 import "./mobile.css";
 import { useGame } from "./hooks/useGame";
@@ -26,6 +26,8 @@ import { TurnRecap } from "./components/TurnRecap";
 import { TurnBanner } from "./components/TurnBanner";
 import { PromptDialog } from "./components/PromptDialog";
 import { DamagePhase } from "./components/DamagePhase";
+import { AdvantageBar } from "./components/AdvantageBar";
+import { useShowAdvantage } from "./hooks/useAdvantage";
 import { GameOverScreen } from "./components/GameOverScreen";
 import { PastMatchView, type ReplayParams } from "./components/PastMatchView";
 import { RankingPanel } from "./components/RankingPanel";
@@ -552,6 +554,14 @@ function BotGameBoard({
 }) {
   const { gameState, loading, log, flashQueue, consumeFlash, recap, consumeRecap, banner, consumeBanner, playAction, advanceAllMission, playTwoActions, assignDamage, resolveSense, resolveCloud, resolveAllyDefense, respondToPrompt, undo, canUndo, forfeit } = game;
 
+  const [showAdvantage, toggleAdvantage] = useShowAdvantage();
+  const { getAdvantage } = game;
+  // Re-read whenever the board changes; skipped entirely while hidden.
+  const winChance = useMemo(
+    () => (showAdvantage && gameState ? getAdvantage() : null),
+    [showAdvantage, gameState, getAdvantage],
+  );
+
   const handleAction = (index: number) => {
     if (!loading) playAction(index);
   };
@@ -573,6 +583,7 @@ function BotGameBoard({
         log={log}
         youWon={gameState.winner === you.name}
         backLabel="New Game"
+        reviewSource={game.reviewSource}
         onBack={onMainMenu}
         onReplayOpposite={onPlayOpposite}
       />
@@ -589,6 +600,7 @@ function BotGameBoard({
         loading={loading}
         log={log}
         isMyTurn={true}
+        advantageBar={<AdvantageBar value={winChance} show={showAdvantage} onToggle={toggleAdvantage} />}
         handleAction={handleAction}
         playTwoActions={playTwoActions}
         advanceAllMission={advanceAllMission}
@@ -714,6 +726,7 @@ function GameBoard({
   isMultiplayer,
   onUndo,
   canUndo,
+  advantageBar,
 }: {
   gameState: GameState;
   you: PlayerData;
@@ -735,6 +748,7 @@ function GameBoard({
   isMultiplayer?: boolean;
   onUndo?: () => void;
   canUndo?: boolean;
+  advantageBar?: ReactNode;
 }) {
   return (
     <div className="game-board">
@@ -772,6 +786,7 @@ function GameBoard({
       <div className="board-right">
         <PlayerInfo player={opp} isOpponent />
         <AllyZone allies={opp.allies} actions={[]} onAction={() => {}} label="Opponent Allies" />
+        {advantageBar}
         <MissionTrack missions={gameState.missions} actions={actions} onAction={handleAction} onAdvanceAll={(name) => { if (!loading) advanceAllMission(name); }} missionPoints={you.mission} />
         <ActivityLog log={log} />
         <div className="right-footer">

@@ -1819,3 +1819,30 @@ Marsh, Kar, Prodigy and Kelsier showed no gain over live (z +1.0, +0.9, +0.1,
 **Tried and rejected for Prodigy:** forcing any affordable buy (45 -> 22%),
 banning flares (-13pp) or refreshes after turn 2 (-34pp), and biasing toward
 Henry's mission order (z +1.8, then -1.9 on fresh seeds).
+
+## Spend-over-save in WoA + win-chance tools (2026-12-24)
+
+**Spend-over-save, Well of Ascension.** Same rule, WoA games, Prodigy in seat
+1: 63.8 -> 67.3% (6000 pairs, +578/-367, z 6.9); shipped code on fresh seeds
+63.6 -> 67.1% (6000, +584/-374, z 6.8). Positive against all eight opponents
+and in both turn orders. The other eight characters at 1536 pairs each: none
+gained reliably (best Shan z 1.8, worst Kelsier -0.5), so Prodigy only.
+
+**Bot tape (`botTape.ts`).** Saved matches now include every choice the bot
+made (one `bot_tape` event at the end of actionLog, ~5 KB). Replays feed those
+back instead of re-running the bot, so saved games survive bot changes, though
+not rule changes. Tested on 9 games from the previous bot version: 0 rebuilt
+without a tape, 9 with one. `matchReplay.ts` is the one replayer.
+
+**Game review (`gameReview.ts`, `fairPlayout.ts`).** Per turn: the player's
+turn vs Anvil's turn, same random deal of all hidden cards, Anvil finishes.
+First pass 24 deals; the 4 biggest gaps are re-scored on 72 fresh deals and
+only those can be called out (>= 8 points and > 2 SE).
+
+**Advantage model (`advantageModel.ts`).** Reporting only; Anvil still uses
+valueModel. Sparse 1121 inputs, 48 hidden, 48k self-play games (half WoA).
+Held out by game: loss 0.394 / AUC 0.901, old value model 0.484 / 0.854. On
+413 of Henry's turn starts, typical miss against 32-deal playouts is 19
+points (old 29); AUC against his real results 0.82 (old 0.75). Retrain when
+cards or missions are added: the layout check turns the live bar off until then.
+  advantageDataGen.ts <shard> <shards> <games> <dir>; advantageTrain.ts <dir> 48 10 1e-4

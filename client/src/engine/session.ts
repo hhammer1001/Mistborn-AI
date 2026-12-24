@@ -11,6 +11,7 @@
  * apart for bug fixes.
  */
 
+import { BotTape, type TapeEntry } from "./botTape";
 import { Game, type PlayerFactory } from "./game";
 import { Action, Ally, Card, Funding } from "./card";
 import { Player } from "./player";
@@ -142,6 +143,8 @@ interface GameSnapshot {
   /** Length of the structured action-event log at snapshot time. Undo trims
    *  the action log back to this so undone moves are not persisted. */
   actionEventsLength: number;
+  /** Length of the bot tape at snapshot time, for undo. */
+  botTapeLength: number;
   /** Pending deck/damage/mission events captured at snapshot time. Restored
    *  on rollback so events emitted by a partial action (e.g. one that threw
    *  PromptNeeded mid-way) don't leak into the activity log after restore. */
@@ -262,6 +265,9 @@ export type ActionEventType =
   | "advance_all"
   | "forfeit"
   | "bot_action"
+  /** Not a move: every choice the bot made, for exact replay (botTape.ts).
+   *  Appended once when the match is saved. */
+  | "bot_tape"
   /** Not a move: a tripwire note for debugging (see noteDiagnostic).
    *  Replayers skip it. */
   | "diagnostic";
@@ -298,6 +304,8 @@ export interface GameSessionOpts {
   seed?: number;
   /** Shuffle the Well of Ascension expansion into the market. */
   woa?: boolean;
+  /** Replay only: feed bots these recorded choices instead of asking them. */
+  botTape?: TapeEntry[];
 }
 
 export class GameSession {
@@ -453,6 +461,8 @@ export class GameSession {
   // Structured action-event log for replay + post-game review. Append-only
   // during play; trimmed by undo via the snapshot's `actionEventsLength`.
   private _actionEvents: ActionEvent[] = [];
+  /** Every choice the bots made (or, in a replay, the ones to repeat). */
+  private _botTape: BotTape;
 
   constructor(opts: GameSessionOpts) {
     this.id = crypto.randomUUID();
@@ -481,6 +491,8 @@ export class GameSession {
     });
     this.game.offTurnPrompts = true;
     this.players = this.game.players;
+    this._botTape = new BotTape(opts.botTape);
+    this.players.forEach((p, i) => { if (this._isBot(i)) this._botTape.attach(p); });
     this.game.turncount = 1;
 
     // Start-of-turn routine for the first player: apply permanent bonuses,
@@ -565,6 +577,7 @@ export class GameSession {
       hiddenCardIds: this._hiddenCardIds(this.activePlayer),
       logLengths: [this._logs[0].length, this._logs[1].length],
       actionEventsLength: this._actionEvents.length,
+      botTapeLength: this._botTape.length,
       deckEvents: this.game.deckEvents.map((e) => ({ ...e })),
       seekEvents: this.game.seekEvents.map((e) => ({
         ...e,
@@ -701,6 +714,15 @@ export class GameSession {
     return this._actionEvents;
   }
 
+  /** The action log as saved with the match: the moves plus the bot tape. */
+  getSavedActionLog(): ActionEvent[] {
+    if (this._botTape.length === 0) return [...this._actionEvents];
+    return [...this._actionEvents, {
+      type: "bot_tape", playerIndex: this.playerKinds[0] === "human" ? 1 : 0,
+      args: { tape: this._botTape.entries }, turncount: this.game.turncount, timestamp: Date.now(),
+    }];
+  }
+
   /** Read-only view of the per-player human-readable activity logs. Used by
    *  saveMatchRecord to persist the chronicle alongside the structured event
    *  log so the postgame screen can rehydrate without replaying. */
@@ -765,6 +787,9 @@ export class GameSession {
     const snap = this._undoStack.pop()!;
     this._restoreSnapshot(snap);
     this._trimLogsTo(snap);
+    // Undo only: a bot action retried after a prompt re-asks the bot, and a
+    // replay does the same, so those repeated answers stay on the tape.
+    this._botTape.trimTo(snap.botTapeLength);
     this._cached_raw = null;
     return true;
   }

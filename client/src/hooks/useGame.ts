@@ -7,6 +7,8 @@ import { resetCardIds } from "../engine/card";
 import { useTurnSideEffects, computeRecap, type TurnRecap } from "./useTurnSideEffects";
 import { saveMatchRecord, botIdentity, type MatchIdentity } from "../lib/matchLog";
 import { db } from "../lib/instantdb";
+import { useAdvantageReader } from "./useAdvantage";
+import type { ReviewSource } from "./useGameReview";
 
 // Re-export TurnRecap so existing consumers (LogEntry shape, components)
 // keep working without changing imports.
@@ -830,8 +832,35 @@ export function useGame() {
     };
   }, []);
 
+  /** The finished match in saved-record form, for the game review. */
+  const reviewSource = useMemo<ReviewSource | null>(() => {
+    const session = sessionRef.current;
+    const meta = matchMetaRef.current;
+    if (gameState?.phase !== "game_over" || !session?.game.winner || !meta) return null;
+    const g = session.game;
+    return {
+      seat: 0,
+      match: {
+        id: session.id, kind: "bot", botStrategy: meta.botStrategy, seed: g.seed, woa: g.woa,
+        testDeck: g.testDeck, firstPlayerIndex: session.firstPlayer, turnCount: g.turncount,
+        winnerIndex: g.winner!.turnOrder, victoryType: g.victoryType,
+        forfeiter: g.victoryType === "F" ? 0 : -1, actionLog: session.getSavedActionLog(),
+      },
+      players: session.players.map((p, i) => ({
+        matchId: session.id, playerIndex: i, name: p.name, character: p.character, isBot: i === 1,
+        training: p.training, missionRanks: g.missions.map((m) => m.playerRanks[i]),
+      })),
+    };
+  }, [gameState]);
+
+  const readAdvantage = useAdvantageReader(0);
+  /** The player's current win chance, read from the live engine on demand. */
+  const getAdvantage = useCallback(() => readAdvantage(sessionRef.current), [readAdvantage]);
+
   return {
     gameState,
+    reviewSource,
+    getAdvantage,
     loading,
     error,
     log,

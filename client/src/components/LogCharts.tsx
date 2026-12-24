@@ -30,7 +30,7 @@ export const LOG_METRICS: { key: LogMetric; label: string; kind: "line" | "bar" 
 const ROLL_WINDOW = 20;
 
 interface LinePoint { label: string; value: number; }
-interface LineSeries {
+export interface LineSeries {
   points: LinePoint[];
   yMin: number;
   yMax: number;
@@ -122,7 +122,17 @@ const PAD = { l: 58, r: 22, t: 20, b: 40 };
 const PLOT_W = W - PAD.l - PAD.r;
 const PLOT_H = H - PAD.t - PAD.b;
 
-function LineChart({ series }: { series: LineSeries }) {
+export interface ChartMarker { index: number; kind: "cost" | "gain" }
+
+export function LineChart({ series, refValue, markers = [], onSelect }: {
+  series: LineSeries;
+  /** Dashed reference line at this value (e.g. 50%). */
+  refValue?: number;
+  /** Points to call out, drawn as ▼ / ▲. */
+  markers?: ChartMarker[];
+  /** Called with the point nearest a click. */
+  onSelect?: (index: number) => void;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const { points, yMin, yMax, unit, zeroLine } = series;
   const n = points.length;
@@ -146,12 +156,12 @@ function LineChart({ series }: { series: LineSeries }) {
   const pctY = (y: number) => `${(y / H) * 100}%`;
 
   const lastIdx = n - 1;
-  const hi = hover ?? lastIdx;
+  const hi = Math.min(hover ?? lastIdx, lastIdx);
 
-  const onMove = (e: MouseEvent<HTMLDivElement>) => {
+  const nearest = (e: MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / rect.width;
-    setHover(Math.max(0, Math.min(n - 1, Math.round(fx * (n - 1)))));
+    return Math.max(0, Math.min(n - 1, Math.round(fx * (n - 1))));
   };
 
   return (
@@ -169,6 +179,9 @@ function LineChart({ series }: { series: LineSeries }) {
         {zeroLine && yMin < 0 && yMax > 0 && (
           <line className="chart-zero" x1={PAD.l} y1={yAt(0)} x2={W - PAD.r} y2={yAt(0)} vectorEffect="non-scaling-stroke" />
         )}
+        {refValue !== undefined && (
+          <line className="chart-zero" x1={PAD.l} y1={yAt(refValue)} x2={W - PAD.r} y2={yAt(refValue)} vectorEffect="non-scaling-stroke" />
+        )}
         <path className="chart-area" d={areaPath} fill="url(#mlogArea)" />
         <path className="chart-line" d={linePath} vectorEffect="non-scaling-stroke" />
         <line className="chart-guide" x1={xAt(hi)} y1={PAD.t} x2={xAt(hi)} y2={PAD.t + PLOT_H} vectorEffect="non-scaling-stroke" />
@@ -181,6 +194,11 @@ function LineChart({ series }: { series: LineSeries }) {
         {xTicks.map((idx) => (
           <span key={idx} className="x-label" style={{ left: pctX(xAt(idx)) }}>{points[idx].label}</span>
         ))}
+        {markers.map((m) => (
+          <span key={m.index} className={`mark ${m.kind}`} style={{ left: pctX(xAt(m.index)), top: pctY(yAt(points[m.index].value)) }}>
+            {m.kind === "cost" ? "▼" : "▲"}
+          </span>
+        ))}
         {/* current/hover marker */}
         <span className="dot" style={{ left: pctX(xAt(hi)), top: pctY(yAt(points[hi].value)) }} />
         <div
@@ -192,7 +210,12 @@ function LineChart({ series }: { series: LineSeries }) {
         </div>
       </div>
 
-      <div className="chart-hit" onMouseMove={onMove} onMouseLeave={() => setHover(null)} />
+      <div
+        className="chart-hit"
+        onMouseMove={(e) => setHover(nearest(e))}
+        onMouseLeave={() => setHover(null)}
+        onClick={(e) => { setHover(nearest(e)); onSelect?.(nearest(e)); }}
+      />
     </div>
   );
 }

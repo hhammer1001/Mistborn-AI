@@ -3,6 +3,7 @@ import type { LogEntry } from "../hooks/useGame";
 import { METAL_NAMES } from "../engine/types";
 import { CHARACTER_DEFS } from "../engine/data/characters";
 import { startingHealthForSeat } from "../engine/player";
+import type { ReplayEvent } from "../engine/matchReplay";
 
 /** Match row shape as returned by the InstantDB query. The fields used by
  *  reconstruction are listed explicitly; everything else is left optional. */
@@ -21,6 +22,8 @@ export interface MatchRow {
   /** Well of Ascension in the market. Absent on pre-expansion records. */
   woa?: boolean;
   seed?: number;
+  actionLog?: ReplayEvent[];
+  forfeiter?: number;
   schemaVersion?: number;
   missionState?: MissionData[];
   activityLog?: { p0: LogEntry[]; p1: LogEntry[] };

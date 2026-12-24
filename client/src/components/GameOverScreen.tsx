@@ -3,6 +3,8 @@ import type { GameState, PlayerData } from "../types/game";
 import type { LogEntry } from "../hooks/useGame";
 import { ActivityLog } from "./ActivityLog";
 import { PostgameDetailPopup } from "./PostgameDetailPopup";
+import { GameReview } from "./GameReview";
+import type { ReviewSource } from "../hooks/useGameReview";
 
 interface Props {
   gameState: GameState;
@@ -14,6 +16,8 @@ interface Props {
   onBack: () => void;
   /** Start a fresh game from the other player's seat. */
   onReplayOpposite?: () => void;
+  /** Everything needed to rebuild the match; enables the game review. */
+  reviewSource?: ReviewSource | null;
 }
 
 const VICTORY_LABEL: Record<string, string> = {
@@ -24,8 +28,9 @@ const VICTORY_LABEL: Record<string, string> = {
   F: "by Forfeit",
 };
 
-export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, onBack, onReplayOpposite }: Props) {
+export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, onBack, onReplayOpposite, reviewSource }: Props) {
   const [showDetails, setShowDetails] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const outcome = youWon ? "Victorious" : "Defeated";
   const tone = youWon ? "win" : "loss";
   const victoryPhrase = VICTORY_LABEL[gameState.victoryType ?? ""] ?? gameState.victoryType ?? "—";
@@ -78,6 +83,9 @@ export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, on
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
         </button>
+        {reviewSource && (
+          <button className="gg-btn gg-btn-ghost" onClick={() => setShowReview(true)}>Review This Game</button>
+        )}
         {onReplayOpposite && (
           <button className="gg-btn gg-btn-ghost" onClick={onReplayOpposite}>
             Replay as {opp.name}
@@ -85,6 +93,10 @@ export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, on
         )}
         <button className="gg-btn gg-btn-primary" onClick={onBack}>{backLabel}</button>
       </footer>
+
+      {showReview && reviewSource && (
+        <GameReview source={reviewSource} onClose={() => setShowReview(false)} />
+      )}
 
       {showDetails && (
         <PostgameDetailPopup

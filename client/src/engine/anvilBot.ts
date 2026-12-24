@@ -610,13 +610,19 @@ export function missionRewardBonus(bot: Player, game: Game, missionName: string)
  * decisions only: +1.7pp (3000, z 3.0), +1.0pp fresh (6000, z 2.6), every-
  * turn +1.8pp (3000, z 2.9); this code, fresh seeds, random turn order:
  * +1.0pp (12000, +688/-577, z 3.1). Prodigy only: Vin and Kar got worse,
- * and nobody else gained reliably (see BOT_NOTES "Spend-over-save"). Base
- * game only (untested with WoA). */
-export const SpendOverSaveConfig = { chars: new Set<string>(["Prodigy"]) };
+ * and nobody else gained reliably (see BOT_NOTES "Spend-over-save").
+ * Well of Ascension games keep their own list (woaChars): there the rule is
+ * worth +3.5pp to Prodigy (6000, z 6.9; fresh 6000, +584/-374, z 6.8) and
+ * nothing to the other eight. */
+export const SpendOverSaveConfig = {
+  chars: new Set<string>(["Prodigy"]),
+  woaChars: new Set<string>(["Prodigy"]),
+};
 
 function spendOverSave(bot: Player, game: Game, actions: GameActionInternal[], pick: GameActionInternal, rank: RankFn): GameActionInternal {
   if (pick.type !== "end_actions" && pick.type !== "buy_boxing") return pick;
-  if (!SpendOverSaveConfig.chars.has(bot.character) || (bot as Player & { _simulating?: boolean })._simulating) return pick;
+  const chars = game.woa ? SpendOverSaveConfig.woaChars : SpendOverSaveConfig.chars;
+  if (!chars.has(bot.character) || (bot as Player & { _simulating?: boolean })._simulating) return pick;
   const buys = actions.filter((a) => a.type === "buy");
   if (buys.length === 0) return pick;
   const top = rank(buys, game)[0];
@@ -663,8 +669,10 @@ export class AnvilFirstBot extends SquashV3Bot {
 
   // ── Well of Ascension hooks (anvilWoaHooks.ts; WoA games only) ──
   override chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
-    if (!woaOn(this, game)) return spendOverSave(this, game, actions, super.chooseAction(actions, game), this.rankFn);
-    return woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g));
+    const pick = woaOn(this, game)
+      ? woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g))
+      : super.chooseAction(actions, game);
+    return spendOverSave(this, game, actions, pick, this.rankFn);
   }
   override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
     if (woaOn(this, this.game)) {
@@ -886,8 +894,10 @@ export class AnvilSecondBot extends ZoomBot {
 
   // ── Well of Ascension hooks (anvilWoaHooks.ts; WoA games only) ──
   override chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
-    if (!woaOn(this, game)) return spendOverSave(this, game, actions, super.chooseAction(actions, game), this.rankFn);
-    return woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g));
+    const pick = woaOn(this, game)
+      ? woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g))
+      : super.chooseAction(actions, game);
+    return spendOverSave(this, game, actions, pick, this.rankFn);
   }
   override pickCardIn(kind: string, cards: Card[], context: string, optional: boolean): number {
     if (woaOn(this, this.game)) {
