@@ -1,0 +1,87 @@
+client/src/hooks/useAdvantage.ts
+  s_27e19c279e301c::t_9c7eece9c2e2f0 1-30
+client/src/hooks/useGame.ts
+  s_27e19c279e301c::t_9c7eece9c2e2f0 10-11,835-859,862-863
+client/src/App.tsx
+  s_27e19c279e301c::t_9c7eece9c2e2f0 1,29-30,557-564,586,603,729,751,789
+client/src/components/PastMatchView.tsx
+  s_27e19c279e301c::t_9c7eece9c2e2f0 128
+client/tsconfig.app.json
+  s_27e19c279e301c::t_51c019d11b93f9 54-56
+client/src/hooks/useGameReview.ts
+  s_27e19c279e301c::t_9c7eece9c2e2f0 1-170
+client/src/engine/henryReplayGen.ts
+  s_27e19c279e301c::t_f850842ea4bf67 8,25-26,33-34,99-100,107-108,115-117,119
+client/src/engine/BOT_NOTES.md
+  s_27e19c279e301c::t_e56c5c71954a37 1822-1848
+client/src/engine/gameReview.ts
+  s_27e19c279e301c::t_f850842ea4bf67 1-195
+client/src/engine/data/advantage_model.json
+  s_27e19c279e301c::t_61d264cfe2d98d 1
+client/src/engine/advantageTrain.ts
+  s_27e19c279e301c::t_51c019d11b93f9 1-25,28-131
+  s_27e19c279e301c::t_3b0c8238922cb6 26-27
+client/src/components/AdvantageBar.tsx
+  s_27e19c279e301c::t_9c7eece9c2e2f0 1-18
+client/src/engine/fairPlayout.ts
+  s_27e19c279e301c::t_f850842ea4bf67 1-97
+client/src/components/GameOverScreen.tsx
+  s_27e19c279e301c::t_9c7eece9c2e2f0 6-7,19-20,31,33,86-88,97-99
+  s_27e19c279e301c::t_09150b58ecf620 100
+client/src/components/LogCharts.tsx
+  s_27e19c279e301c::t_9c7eece9c2e2f0 33,125-135,159,161,164,182-184,197-201,213-218
+client/src/engine/session.ts
+  s_27e19c279e301c::t_ca6e3d5d90c4df 14,146-147,268-270,307-308,464-465,494-495,580,717-725,790-792
+client/src/components/GameReview.tsx
+  s_cdb5a08cdc2c9e::t_c352f9ebd76533 110
+  s_27e19c279e301c::t_df7a4733f96ab6 61-63
+  s_27e19c279e301c::t_9c7eece9c2e2f0 1-60,64-109,111-126
+client/src/engine/botTape.ts
+  s_27e19c279e301c::t_ca6e3d5d90c4df 1-112
+client/src/engine/advantageTest.ts
+  s_27e19c279e301c::t_d0770383033e29 53,55
+  s_27e19c279e301c::t_a0095fe920dbcc 164
+  s_27e19c279e301c::t_a2e4578a9252f9 1-52,54,56-163,165-172
+client/src/App.css
+  s_27e19c279e301c::t_9c7eece9c2e2f0 6717-6768
+  s_cdb5a08cdc2c9e::t_c352f9ebd76533 6769-6770
+client/src/lib/matchLog.ts
+  s_27e19c279e301c::t_ca6e3d5d90c4df 188
+client/src/engine/advantageModel.ts
+  s_27e19c279e301c::t_51c019d11b93f9 1-168
+client/src/engine/matchReplay.ts
+  s_27e19c279e301c::t_f850842ea4bf67 1-132
+client/src/engine/anvilBot.ts
+  s_27e19c279e301c::t_e56c5c71954a37 614-616
+  s_27e19c279e301c::t_b1eb777f11b78a 613,617-620,624-625,672-675,897-900
+client/src/lib/reconstructPostgame.ts
+  s_27e19c279e301c::t_9c7eece9c2e2f0 6,25-26
+client/src/workers/review.worker.ts
+  s_27e19c279e301c::t_9c7eece9c2e2f0 1-33
+client/src/engine/advantageDataGen.ts
+  s_27e19c279e301c::t_51c019d11b93f9 1-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cdbc98e9d819ab195d045c555ce98094f90797cd",
+  "prompts": {},
+  "sessions": {
+    "s_27e19c279e301c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946e2e18-2ac6-4207-a54d-ebc0b4cbd0d0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    },
+    "s_cdb5a08cdc2c9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d9bf08b-7443-4ba6-ba60-f1851d3d0252",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
