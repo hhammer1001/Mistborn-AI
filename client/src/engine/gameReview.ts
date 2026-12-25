@@ -59,14 +59,17 @@ export function tallyGap(t: TurnTally): { gap: number; se: number } {
   return { gap, se: Math.sqrt(Math.max(t.diffSq / t.samples - gap * gap, 0) / t.samples) };
 }
 
+/** Listed in the order a turn usually runs, which is also how the review sorts moves. */
 const VERB: Partial<Record<GameActionInternal["type"], string>> = {
-  buy: "Buy", buy_with_boxings: "Buy", buy_eliminate: "Buy & eliminate", buy_elim_boxings: "Buy & eliminate",
-  buy_boxing: "Bank a boxing", use_boxing: "Spend a boxing", advance_mission: "Advance",
-  burn_card: "Burn", refresh_metal: "Refresh with", use_metal: "Use", burn_metal: "Burn", flare_metal: "Flare",
-  ally_ability_1: "Ally", ally_ability_2: "Ally", char_ability_1: "Character ability I",
-  char_ability_3: "Character ability III", use_atium: "Atium as", play_item: "Play",
+  burn_metal: "Burn", burn_card: "Burn", flare_metal: "Flare", refresh_metal: "Refresh with", use_atium: "Atium as",
+  use_metal: "Use", play_item: "Play", ally_ability_1: "Ally", ally_ability_2: "Ally",
+  char_ability_1: "Character ability I", char_ability_3: "Character ability III",
   mission_fadrex: "Fadrex City perk", mission_well: "The Well perk",
+  use_boxing: "Spend a boxing", buy_boxing: "Bank a boxing",
+  buy: "Buy", buy_with_boxings: "Buy", buy_eliminate: "Buy & eliminate", buy_elim_boxings: "Buy & eliminate",
+  advance_mission: "Advance",
 };
+const VERB_ORDER = [...new Set(Object.values(VERB))];
 
 export function describeMove(a: GameActionInternal): string {
   const target = "card" in a ? a.card.name : "mission" in a ? a.mission.name
@@ -79,6 +82,29 @@ export function condenseMoves(moves: string[]): string[] {
   const counts = new Map<string, number>();
   for (const m of moves) counts.set(m, (counts.get(m) ?? 0) + 1);
   return [...counts].map(([m, n]) => (n > 1 ? `${m} ×${n}` : m));
+}
+
+export interface ComparedMove {
+  name: string;
+  count: number;
+  /** The other list doesn't have this move at all. */
+  unique: boolean;
+}
+
+/** Sort condensed moves by kind, then name, and mark what `other` lacks. */
+export function compareMoves(moves: string[], other: string[]): ComparedMove[] {
+  const parse = (text: string) => {
+    const [, name, n] = /^(.*?)(?: ×(\d+))?$/.exec(text)!;
+    return { name, count: Number(n ?? 1) };
+  };
+  const rank = (name: string) => {
+    const verb = VERB_ORDER.filter((v) => name === v || name.startsWith(`${v} `)).sort((a, b) => b.length - a.length)[0];
+    return verb ? VERB_ORDER.indexOf(verb) : VERB_ORDER.length;
+  };
+  const theirs = new Set(other.map((text) => parse(text).name));
+  return moves.map(parse)
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+    .map((m) => ({ ...m, unique: !theirs.has(m.name) }));
 }
 
 export function collectTurns(m: MatchRow, mps: MatchPlayerRow[], seat: 0 | 1): CollectedMatch {

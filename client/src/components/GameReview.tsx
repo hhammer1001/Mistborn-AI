@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useGameReview, type ReviewedTurn, type ReviewSource } from "../hooks/useGameReview";
+import { compareMoves, type ComparedMove } from "../engine/gameReview";
 import { LineChart, type ChartMarker } from "./LogCharts";
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -98,6 +99,8 @@ function TurnTable({ turns, picked, onPick }: { turns: ReviewedTurn[]; picked: n
 }
 
 function TurnRow({ t, open, onPick }: { t: ReviewedTurn; open: boolean; onPick: () => void }) {
+  const yours = compareMoves(t.yours, t.anvil);
+  const anvil = compareMoves(t.anvil, t.yours);
   return (
     <>
       <tr className={`gr-row${open ? " open" : ""}`} onClick={onPick}>
@@ -109,18 +112,32 @@ function TurnRow({ t, open, onPick }: { t: ReviewedTurn; open: boolean; onPick: 
             : t.verdict ? <><i className={`mark ${t.verdict}`}>{t.verdict === "cost" ? "▼" : "▲"}</i> {points(t.gap)} points</>
             : t.before === null ? "…" : "no clear difference"}
         </td>
-        <td className="moves">{t.yours.filter((m) => /^(Buy|Advance)/.test(m)).join(", ") || "No buys or advances"}</td>
+        <td className="moves">{yours.filter((m) => /^(Buy|Advance)/.test(m.name)).map(moveText).join(", ") || "No buys or advances"}</td>
       </tr>
       {open && (
         <tr className="gr-detail">
           <td colSpan={5}>
             <div>
-              <section><h4>You</h4><p>{t.yours.join(" · ") || "Nothing"}</p></section>
-              <section><h4>Anvil</h4><p>{t.sameMoves ? "The same moves" : t.anvil.join(" · ") || "Nothing"}</p></section>
+              <section><h4>You</h4><MoveList moves={yours} /></section>
+              <section><h4>Anvil</h4>{t.sameMoves ? <p>The same moves</p> : <MoveList moves={anvil} />}</section>
             </div>
+            {!t.sameMoves && <p className="gr-key"><mark>Highlighted</mark> moves are only in that list.</p>}
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+const moveText = (m: ComparedMove) => (m.count > 1 ? `${m.name} ×${m.count}` : m.name);
+
+function MoveList({ moves }: { moves: ComparedMove[] }) {
+  if (moves.length === 0) return <p>Nothing</p>;
+  return (
+    <ul className="gr-moves">
+      {moves.map((m) => (
+        <li key={m.name}>{m.unique ? <mark>{moveText(m)}</mark> : moveText(m)}</li>
+      ))}
+    </ul>
   );
 }

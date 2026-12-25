@@ -6757,6 +6757,9 @@ h3 {
 .gr-detail td > div { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .gr-detail h4 { font-size: 0.78rem; color: var(--gold); margin-bottom: 4px; }
 .gr-detail p { line-height: 1.5; color: var(--text); }
+.gr-moves { list-style: none; margin: 0; padding: 0; line-height: 1.6; color: var(--text-dim); }
+.gr-detail mark { background: rgba(212, 175, 55, 0.2); color: var(--gold-bright); font-weight: 600; padding: 1px 5px; border-radius: 3px; }
+.gr-detail .gr-key { margin-top: 10px; font-size: 0.78rem; color: var(--text-dim); }
 
 /* ── Live win-chance bar ── */
 .adv-row { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
