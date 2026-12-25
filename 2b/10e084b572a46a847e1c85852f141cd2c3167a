@@ -1,0 +1,27 @@
+client/src/App.css
+  s_f348860763024f::t_b0ebe61e009a27 6760-6762
+client/src/engine/gameReview.ts
+  s_f348860763024f::t_b0ebe61e009a27 62,64-66,68-70,72,87-89,92-103,105-106,108
+  s_f348860763024f::t_0bef514798f535 90-91,104,107
+  s_f348860763024f::t_1033727ea8003e 109
+client/src/components/GameReview.tsx
+  s_f348860763024f::t_0bef514798f535 124,139
+  s_f348860763024f::t_b0ebe61e009a27 3,102-103,115,121-122,131-138,140-141
+  s_f348860763024f::t_d0020fb5c1163e 142-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b10e084b572a46a847e1c85852f141cd2c3167a",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
