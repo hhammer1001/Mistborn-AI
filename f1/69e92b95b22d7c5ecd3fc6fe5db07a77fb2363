@@ -1,0 +1,25 @@
+client/src/components/MinistryLog.tsx
+  s_f348860763024f::t_ccedb87b31bd49 122-124,423,441
+  s_f348860763024f::t_91ff7637ba4085 15,36,117-120,138,142-145,154,187,416,529-549,591
+  s_f348860763024f::t_5c3b0f5f1e497d 121
+client/src/hooks/useMatchHistory.ts
+  s_f348860763024f::t_91ff7637ba4085 64-65,72,75-100,194
+client/src/components/MinistrySidebar.tsx
+  s_f348860763024f::t_91ff7637ba4085 28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f169e92b95b22d7c5ecd3fc6fe5db07a77fb2363",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
