@@ -61,15 +61,42 @@ function formatDate(ts?: number): string {
 // Only the columns the history list reads. Each match row also carries its
 // replay (actionLog), activity log and full end-of-game zones; pulling those
 // for every match grew into a payload the server's live query gave up on
-// once history got long, which blanked the list ~30s after load.
+// once history got long, which blanked the list ~30s after load. Decks are
+// left out for the same reason; useMatchDecks loads them when needed.
 const MATCH_FIELDS = [
   "kind", "botStrategy", "createdAt", "turnCount", "firstPlayerIndex",
   "winnerIndex", "victoryType",
 ] as const;
 const PLAYER_FIELDS = [
   "matchId", "playerIndex", "userId", "name", "character",
-  "damage", "mission", "finalDeck",
+  "damage", "mission",
 ] as const;
+
+/** Final card counts ({ [cardName]: count }) of a match, by seat. */
+export type MatchDecks = [Record<string, number>, Record<string, number>];
+
+/** Final decks of the given matches, keyed by match id. Pass null to load
+ *  nothing. Null until they arrive. */
+export function useMatchDecks(matchIds: string[] | null): { decks: Map<string, MatchDecks> | null; failed: boolean } {
+  const { data, error } = db.useQuery(
+    matchIds && matchIds.length > 0
+      ? { matchPlayers: { $: { where: { matchId: { $in: matchIds } }, fields: ["matchId", "playerIndex", "finalDeck"] } } }
+      : null
+  );
+  if (error) console.error("Match decks query failed:", error);
+  const rows = data?.matchPlayers as unknown as Pick<PlayerRow, "matchId" | "playerIndex" | "finalDeck">[] | undefined;
+  const decks = useMemo(() => {
+    if (!rows) return null;
+    const byMatch = new Map<string, MatchDecks>();
+    for (const r of rows) {
+      const pair = byMatch.get(r.matchId) ?? [{}, {}];
+      pair[r.playerIndex] = r.finalDeck ?? {};
+      byMatch.set(r.matchId, pair);
+    }
+    return byMatch;
+  }, [rows]);
+  return { decks, failed: !!error };
+}
 
 export function useMatchHistory(userId: string | null): ChronicleEntry[] {
   // Step 1: fetch every matchPlayer row tied to the current user.
@@ -164,8 +191,7 @@ export function useMatchHistory(userId: string | null): ChronicleEntry[] {
           oppLife,
           myMission: myRow.mission ?? 0,
           oppMission: oppRow.mission ?? 0,
-          myDeck: myRow.finalDeck ?? {},
-          oppDeck: oppRow.finalDeck ?? {},
+          mySeat: myPlayerIndex,
         };
       })
       .filter((e): e is ChronicleEntry => e !== null);

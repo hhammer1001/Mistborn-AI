@@ -12,6 +12,7 @@ import {
   LOG_FILTER_KEYS,
   type LogFilterKey,
 } from "../hooks/useMinistryPrefs";
+import { useMatchDecks } from "../hooks/useMatchHistory";
 import { LogChartPanel, Sparkline, LOG_METRICS, type LogMetric } from "./LogCharts";
 
 // Cards worth calling out in the deck breakdown (the high-impact ones).
@@ -32,7 +33,7 @@ const FILTER_LABELS: Record<LogFilterKey, string> = {
 };
 
 type SearchScope = "both" | "mine" | "opp";
-type SortKey = "date" | "first" | "victory" | "turn" | "deck";
+type SortKey = "date" | "first" | "victory" | "turn";
 
 // Categorical filters are multi-select: an empty array means "no constraint"
 // (show all); any subset narrows to those values.
@@ -69,10 +70,6 @@ const inSet = (arr: string[], val: string | undefined) => arr.length === 0 || (v
 const VIC_ORDER: Record<VictoryType, number> = {
   Mission: 0, Combat: 1, Confrontation: 2, Forfeit: 3,
 };
-
-function deckSize(deck: Record<string, number>): number {
-  return Object.values(deck).reduce((a, b) => a + b, 0);
-}
 
 function fmtDate(ts: number): string {
   if (!ts) return "—";
@@ -117,6 +114,14 @@ export function MinistryLog({
     return () => document.removeEventListener("mousedown", onDown);
   }, [customizeOpen]);
 
+  // Card search needs every match's deck; load them only once it's used.
+  const searching = visible.has("search") && sel.search !== "";
+  const allIds = useMemo(() => (searching ? entries.map((e) => e.id) : null), [searching, entries]);
+  const { decks, failed: decksFailed } = useMatchDecks(allIds);
+
+  const deckNote = !searching || decks ? null
+    : decksFailed ? "Couldn’t load decks, so card names aren’t searched." : "Searching decks…";
+
   const filtered = useMemo(() => {
     return entries.filter((e) => {
       if (visible.has("result") && !inSet(sel.result, e.result)) return false;
@@ -130,12 +135,14 @@ export function MinistryLog({
       if (visible.has("vic") && !inSet(sel.vic, e.victory)) return false;
       if (visible.has("char") && !inSet(sel.char, e.myChar)) return false;
       if (visible.has("oppChar") && !inSet(sel.oppChar, e.oppChar)) return false;
-      if (visible.has("search") && sel.search) {
+      if (searching) {
         const q = sel.search.toLowerCase();
         const inOpp = e.opp.toLowerCase().includes(q);
         const inChar = (e.myChar + e.oppChar).toLowerCase().includes(q);
-        const myCards = Object.keys(e.myDeck).some((c) => c.toLowerCase().includes(q));
-        const oppCards = Object.keys(e.oppDeck).some((c) => c.toLowerCase().includes(q));
+        const pair = decks?.get(e.id);
+        const hasCard = (seat: number) => Object.keys(pair?.[seat] ?? {}).some((c) => c.toLowerCase().includes(q));
+        const myCards = hasCard(e.mySeat);
+        const oppCards = hasCard(1 - e.mySeat);
         const inCards =
           sel.searchScope === "mine" ? myCards :
           sel.searchScope === "opp" ? oppCards :
@@ -144,7 +151,7 @@ export function MinistryLog({
       }
       return true;
     });
-  }, [entries, sel, visible]);
+  }, [entries, sel, visible, searching, decks]);
 
   const sorted = useMemo(() => {
     const rows = filtered.slice();
@@ -152,7 +159,6 @@ export function MinistryLog({
       let av: number | string, bv: number | string;
       if (sortKey === "victory") { av = VIC_ORDER[a.victory]; bv = VIC_ORDER[b.victory]; }
       else if (sortKey === "first") { av = a.firstPlayer; bv = b.firstPlayer; }
-      else if (sortKey === "deck") { av = deckSize(a.myDeck); bv = deckSize(b.myDeck); }
       else if (sortKey === "date") { av = a.createdAt; bv = b.createdAt; }
       else { av = a.turn; bv = b.turn; }
       if (av < bv) return -1 * sortDir;
@@ -178,7 +184,7 @@ export function MinistryLog({
     if (sortKey === key) setSortDir((d) => (d === 1 ? -1 : 1));
     else {
       setSortKey(key);
-      setSortDir(key === "date" || key === "turn" || key === "deck" ? -1 : 1);
+      setSortDir(key === "date" || key === "turn" ? -1 : 1);
     }
   };
 
@@ -407,14 +413,14 @@ export function MinistryLog({
               <th className="sortable num" onClick={() => sortBy("turn")}>Turns {sortArrow("turn")}</th>
               <th className="center">Life (you/opp)</th>
               <th className="center">Mission (you/opp)</th>
-              <th className="sortable num" onClick={() => sortBy("deck")}>Cards Used {sortArrow("deck")}</th>
+              <th className="num">Decks</th>
             </tr>
           </thead>
           <tbody>
             {sorted.length === 0 ? (
               <tr>
                 <td colSpan={10}>
-                  <div className="mlog-empty"><div className="flourish">· · ·</div>No matches match these filters.</div>
+                  <div className="mlog-empty"><div className="flourish">· · ·</div>{deckNote ?? "No matches match these filters."}</div>
                 </td>
               </tr>
             ) : (
@@ -432,7 +438,7 @@ export function MinistryLog({
         </table>
       </div>
       )}
-      <div className="mlog-footcount">Showing {sorted.length} of {entries.length} filed matches</div>
+      <div className="mlog-footcount">Showing {sorted.length} of {entries.length} filed matches{deckNote && ` · ${deckNote}`}</div>
     </div>
   );
 }
@@ -520,6 +526,27 @@ function deckChips(deck: Record<string, number>) {
     ));
 }
 
+/** Both final decks, loaded when the row is opened. */
+function DeckColumns({ entry: e }: { entry: ChronicleEntry }) {
+  const ids = useMemo(() => [e.id], [e.id]);
+  const { decks, failed } = useMatchDecks(ids);
+  const pair = decks?.get(e.id);
+  const chips = (seat: number) =>
+    pair ? deckChips(pair[seat]) : failed || decks ? "Couldn’t load this deck." : "Loading…";
+  return (
+    <>
+      <div className="deck-col">
+        <h4>Your deck <span className="who">You · {e.myChar}</span></h4>
+        <div className="chips">{chips(e.mySeat)}</div>
+      </div>
+      <div className="deck-col">
+        <h4>Opponent deck <span className="who">{e.opp} · {e.oppChar}</span></h4>
+        <div className="chips">{chips(1 - e.mySeat)}</div>
+      </div>
+    </>
+  );
+}
+
 // ── One match row (+ optional expanded deck detail) ──
 function LogRow({
   entry: e, expanded, onToggle, onOpen,
@@ -531,7 +558,6 @@ function LogRow({
 }) {
   const firstLabel = e.firstPlayer === "me" ? "You" : "Opp";
   const modeLabel = e.kind === "bot" ? "Bot" : "Online";
-  const size = deckSize(e.myDeck);
 
   return (
     <>
@@ -554,7 +580,6 @@ function LogRow({
         <td className="center pair"><b>{e.myMission}</b><span className="slash">/</span><span className="lo">{e.oppMission}</span></td>
         <td className="num">
           <div className="cards-cell">
-            <span className="cards-count">{size}</span>
             <span className="chev">▶</span>
           </div>
         </td>
@@ -563,14 +588,7 @@ function LogRow({
         <tr className="detail">
           <td colSpan={10}>
             <div className="detail-inner">
-              <div className="deck-col">
-                <h4>Your deck <span className="who">You · {e.myChar}</span></h4>
-                <div className="chips">{deckChips(e.myDeck)}</div>
-              </div>
-              <div className="deck-col">
-                <h4>Opponent deck <span className="who">{e.opp} · {e.oppChar}</span></h4>
-                <div className="chips">{deckChips(e.oppDeck)}</div>
-              </div>
+              <DeckColumns entry={e} />
               <div className="meta-line">
                 <span><b>Result:</b> {e.result === "win" ? "Victory" : "Defeat"} by {e.victory}</span>
                 <span><b>Turns:</b> {e.turn}</span>

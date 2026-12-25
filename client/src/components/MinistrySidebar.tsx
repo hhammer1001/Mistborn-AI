@@ -25,10 +25,8 @@ export interface ChronicleEntry {
   oppLife: number;
   myMission: number;
   oppMission: number;
-  /** Aggregate card counts ({ [cardName]: count }) for each player. Powers the
-   *  "Cards Used" column + expandable deck breakdown in the full log. */
-  myDeck: Record<string, number>;
-  oppDeck: Record<string, number>;
+  /** Your seat, for picking your deck out of useMatchDecks. */
+  mySeat: 0 | 1;
 }
 
 interface Props {
