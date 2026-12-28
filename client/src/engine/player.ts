@@ -309,6 +309,12 @@ export class Player {
     if (perk) return perk;
     const item = actions.find((a) => a.type === "play_item");
     if (item) return item;
+    return this.pickAction(actions, game);
+  }
+
+  /** The bot's own choice for a real turn. Bots that search ahead override
+   *  this to do it without seeing hidden cards (SquashBot). */
+  protected pickAction(actions: GameActionInternal[], game: Game): GameActionInternal {
     return this.selectAction(actions, game);
   }
 

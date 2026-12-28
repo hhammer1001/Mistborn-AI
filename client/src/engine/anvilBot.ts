@@ -34,6 +34,7 @@ import { dynamicBuffer, buildSnapshot, metalUnlockValue, eliminateWeight, drawWe
 import { woaPickCard, woaChooseAction, woaDiscipleMetal, pickExcludingAllies, woaAluminumMetal, woaCacheElim, AnvilWoaHooks } from "./anvilWoaHooks";
 import { snapshotGame, restoreGame } from "./gameSnapshot";
 import { SearchBudget, BURST_STEPS } from "./searchBudget";
+import { findWinningLine } from "./winFinder";
 import committedPolicy from "./data/anvil_policy.json";
 import committedWoaPolicy from "./data/anvil_woa_policy.json";
 
@@ -629,6 +630,12 @@ function spendOverSave(bot: Player, game: Game, actions: GameActionInternal[], p
   return top && top.score > -10 ? top.action : pick;
 }
 
+/** A line that finishes the last mission this turn (see winFinder.ts). */
+function winThisTurn(bot: Player, game: Game, actions: GameActionInternal[]): GameActionInternal | null {
+  if ((bot as Player & { _simulating?: boolean })._simulating) return null;
+  return findWinningLine(bot, game, actions)?.action ?? null;
+}
+
 // The two seat classes carry identical one-line overrides delegating to the
 // shared lookups above (a TS mixin over protected members doesn't typecheck,
 // so the pairing is kept trivially thin instead — all logic lives in the
@@ -669,8 +676,10 @@ export class AnvilFirstBot extends SquashV3Bot {
 
   // ── Well of Ascension hooks (anvilWoaHooks.ts; WoA games only) ──
   override chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    const win = winThisTurn(this, game, actions);
+    if (win) return win;
     const pick = woaOn(this, game)
-      ? woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g))
+      ? woaChooseAction(this, actions, game, (as, g) => this.pickAction(as, g))
       : super.chooseAction(actions, game);
     return spendOverSave(this, game, actions, pick, this.rankFn);
   }
@@ -894,8 +903,10 @@ export class AnvilSecondBot extends ZoomBot {
 
   // ── Well of Ascension hooks (anvilWoaHooks.ts; WoA games only) ──
   override chooseAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    const win = winThisTurn(this, game, actions);
+    if (win) return win;
     const pick = woaOn(this, game)
-      ? woaChooseAction(this, actions, game, (as, g) => this.selectAction(as, g))
+      ? woaChooseAction(this, actions, game, (as, g) => this.pickAction(as, g))
       : super.chooseAction(actions, game);
     return spendOverSave(this, game, actions, pick, this.rankFn);
   }

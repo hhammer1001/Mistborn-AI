@@ -15,7 +15,8 @@
 import { GameSession } from "./session";
 import { snapshotGame } from "./gameSnapshot";
 import { advantage, advantageInput } from "./advantageModel";
-import { cloneForPlayout, redealHidden } from "./fairPlayout";
+import { cloneForPlayout } from "./fairPlayout";
+import { redealHidden } from "./hiddenCards";
 import { collectTurns, scoreTurn, tallyGap, addTally, EMPTY_TALLY } from "./gameReview";
 import { replaySavedMatch, type MatchPlayerRow, type MatchRow } from "./matchReplay";
 import { AnvilSecondBot, SpendOverSaveConfig } from "./anvilBot";

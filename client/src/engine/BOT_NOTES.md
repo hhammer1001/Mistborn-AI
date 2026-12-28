@@ -1846,3 +1846,45 @@ Held out by game: loss 0.394 / AUC 0.901, old value model 0.484 / 0.854. On
 points (old 29); AUC against his real results 0.82 (old 0.75). Retrain when
 cards or missions are added: the layout check turns the live bar off until then.
   advantageDataGen.ts <shard> <shards> <games> <dir>; advantageTrain.ts <dir> 48 10 1e-4
+
+## Win finder (2026-12-28)
+
+`winFinder.ts` asks "can I complete my third mission this turn?" and searches
+whole turns for it. Prompted by two of Henry's losses (Kar `169d9989` t24, Zane
+`b0dd6e47` t22) that each had a no-luck win on the last turn; Anvil also missed
+the Kar one on some deals.
+
+- Runs only with 14 or fewer points missing and a generous estimate that they
+  are in reach. Searches 4 random deals of the unseen cards, then measures each
+  line on 24. Never reads a hidden card. Wins on all 24 = sure, always played.
+- Gamble: a line that needs luck is played when its chance beats the advantage
+  model's estimate for playing on by 3 points.
+- Paired seeds, Anvil seat 1 vs Anvil, all characters, random turn order:
+  WoA 6300 pairs 62.7 -> 63.0% (+23/-2, z 4.2; sure lines only +19/-1);
+  base 2100 pairs 57.0 -> 57.5% (+11/-1, z 2.9).
+- Gambles on their own: 147 positions x 40 fresh deals, 83.5% with vs 80.2%
+  without (+3.3 +/- 1.1).
+- The gain is small because the old bot already converted 189 of 202 sure wins.
+- Off inside `playToEnd` (review playouts): it more than doubled their cost.
+- Harness trap: `Game.play()` always starts with seat 0, whatever
+  `firstPlayer` says. Drive the turn loop yourself for random turn order.
+- Re-tested once bots stopped peeking (below): WoA 2800 pairs 62.0 -> 62.4%
+  (+12/-1, z 3.1); base 1400 pairs 60.2 -> 60.6% (+7/-1, z 2.1). Gambles add
+  nothing measurable on top of sure lines here (+13/-0 and +6/-0 without them).
+
+## No peeking (2026-12-28)
+
+Henry's rule: bots never use cards they can't see. The searches (lookahead,
+veto, burst, lethal) simulated on the live game, so they saw the bot's next
+draws and the opponent's hand. With only hidden cards changed, 38 of 1110 Anvil
+decisions changed (Hulk 12/1180, SquashV2 11/1017, Zoom 5/1084).
+
+- `SquashBot.pickAction` now deals the hidden cards at random
+  (`withHiddenDealt`), searches, and puts everything back. It does that on
+  `fairDeals = 9` deals and plays the most common answer. Any new search must go
+  through `pickAction`. `noPeekTest.ts` guards it for every bot but Random.
+- Cost for Anvil seat 1 vs the peeking Anvil, WoA: 1 deal 58.1 (from 62.9),
+  3 deals 60.1, 5 deals 60.6 (1400 pairs). Fresh 2100 pairs: 62.5 peeking, 60.8
+  with 5, 61.9 with 9 (z -0.8). Base, 1050 pairs: 58.6 peeking, 60.2 with 9.
+- Review playouts (`playToEnd`) use 1 deal and no win finder, for speed.
+- Every benchmark above this section was measured with peeking bots.

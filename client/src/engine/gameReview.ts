@@ -13,8 +13,9 @@ import type { GameActionInternal } from "./types";
 import { METAL_NAMES } from "./types";
 import { replaySavedMatch, type MatchPlayerRow, type MatchRow } from "./matchReplay";
 import {
-  anvilFinishesTurn, cloneForPlayout, playToEnd, redealHidden, resolveTurnEnd,
+  anvilFinishesTurn, cloneForPlayout, playToEnd, resolveTurnEnd,
 } from "./fairPlayout";
+import { redealHidden } from "./hiddenCards";
 import { splitSeed } from "./rng";
 
 /** One of the player's turns, ready to be scored. */

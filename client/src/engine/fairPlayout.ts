@@ -12,9 +12,8 @@
 import type { Game } from "./game";
 import { copyPlayerState, type Player } from "./player";
 import { AnvilSecondBot } from "./anvilBot";
-import { Ally, Funding } from "./card";
-import { shuffle } from "./deck";
-import { Rng, splitSeed } from "./rng";
+import { SquashBot } from "./squashBot";
+import { WinFinderConfig } from "./winFinder";
 
 /** Anvil's strongest class, allowed to run from either seat. */
 class PlayoutAnvil extends AnvilSecondBot {
@@ -30,43 +29,6 @@ export function cloneForPlayout(game: Game): Game {
     copyPlayerState(bot, src, cardMap);
     return bot;
   });
-}
-
-/** Re-deal everything `seat` can't see. `knownMarket`: ids of market cards
- *  that were visible when the turn began; any others were turned over during
- *  the turn and are drawn again. */
-export function redealHidden(game: Game, seat: number, seed: number, knownMarket?: Set<number>): void {
-  const stream = (label: string) => new Rng(splitSeed(seed, label));
-  const mine = game.decks[seat];
-  const theirs = game.decks[1 - seat];
-  const market = game.market;
-
-  let redraw = 0;
-  if (knownMarket) {
-    const fresh = market.hand.filter((c) => !knownMarket.has(c.id));
-    market.hand = market.hand.filter((c) => knownMarket.has(c.id));
-    market.cards.push(...fresh);
-    redraw = fresh.length;
-  }
-  shuffle(market.cards, stream("market"));
-  market.hand.push(...market.cards.splice(0, redraw));
-
-  const handSize = theirs.hand.length;
-  const pool = [...theirs.hand, ...theirs.cards];
-  shuffle(pool, stream("opponent"));
-  theirs.hand = pool.splice(0, handSize);
-  theirs.cards = pool;
-  // Allies and Funding wait in hand until their owner's next turn starts.
-  for (const c of theirs.hand) c.pending = c instanceof Ally || c instanceof Funding;
-  for (const c of theirs.cards) c.pending = false;
-
-  shuffle(mine.cards, stream("own"));
-
-  const later = stream("later");
-  game.gameRng = later;
-  market.rng = later;
-  for (const d of game.decks) d.rng = later;
-  game.botRngs = game.botRngs.map((_, i) => stream(`bot_${i}`));
 }
 
 /** Damage and cleanup after a player's last action. */
@@ -87,11 +49,23 @@ export function anvilFinishesTurn(game: Game, seat: number): void {
 /** Anvil plays both sides until someone wins. Returns the winning seat, or
  *  null if the game never ends. `next` is the seat whose turn comes next. */
 export function playToEnd(game: Game, next: number): number | null {
-  let seat = next;
-  while (!game.winner) {
-    if (++game.turncount > TURN_CAP) return null;
-    game.players[seat].playTurn(game);
-    seat = 1 - seat;
+  // Full-strength thinking is for the turn being judged. Playing out the rest
+  // hundreds of times, both sides skip the win finder and think over a single
+  // random deal per move (still without seeing hidden cards).
+  const finder = WinFinderConfig.enabled;
+  const deals = SquashBot.fairDeals;
+  WinFinderConfig.enabled = false;
+  SquashBot.fairDeals = 1;
+  try {
+    let seat = next;
+    while (!game.winner) {
+      if (++game.turncount > TURN_CAP) return null;
+      game.players[seat].playTurn(game);
+      seat = 1 - seat;
+    }
+    return game.winner.turnOrder;
+  } finally {
+    WinFinderConfig.enabled = finder;
+    SquashBot.fairDeals = deals;
   }
-  return game.winner.turnOrder;
 }

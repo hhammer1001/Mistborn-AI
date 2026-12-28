@@ -9,10 +9,11 @@ import { PlayerDeck } from "./deck";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
 import { MISSION_TIERS } from "./types";
-import type { Rng } from "./rng";
+import { splitSeed, type Rng } from "./rng";
 import type { ActionAnnotation } from "./session";
 import type { SearchBudget } from "./searchBudget";
 import { snapshotGame, restoreGame } from "./gameSnapshot";
+import { withHiddenDealt } from "./hiddenCards";
 import {
   buildSnapshot,
   estimateEffectValue,
@@ -86,6 +87,32 @@ export class SquashBot extends Player {
     const scored = actions.map((a) => ({ action: a, score: this.scoreAction(a, snap, game) }));
     scored.sort((a, b) => b.score - a.score);
     return { snap, scored };
+  }
+
+  /** Random deals each decision is thought through on; the most common
+   *  answer is played. */
+  static fairDeals = 9;
+
+  /** Every search below selectAction plays moves out on the live game, so it
+   *  would see the bot's next draws and the opponent's hand. Deal the hidden
+   *  cards at random first: bots only get to use what a player could know. */
+  protected override pickAction(actions: GameActionInternal[], game: Game): GameActionInternal {
+    if ((this as Player & { _simulating?: boolean })._simulating || SquashBot.fairDeals === 0) {
+      return this.selectAction(actions, game);
+    }
+    const counters = Object.entries(this).filter(([, v]) => typeof v === "number");
+    const votes = new Map<GameActionInternal, number>();
+    let best = actions[0];
+    for (let k = 0; k < SquashBot.fairDeals; k++) {
+      // Per-turn search caps count decisions, not deals.
+      if (k > 0) Object.assign(this, Object.fromEntries(counters));
+      const pick = withHiddenDealt(game, this.turnOrder, splitSeed(game.turncount * 1009 + k, "bot-search"),
+        () => this.selectAction(actions, game));
+      votes.set(pick, (votes.get(pick) ?? 0) + 1);
+      if (votes.get(pick)! > (votes.get(best) ?? 0)) best = pick;
+      if (votes.get(best)! * 2 > SquashBot.fairDeals) break;
+    }
+    return best;
   }
 
   override selectAction(actions: GameActionInternal[], game: Game): GameActionInternal {

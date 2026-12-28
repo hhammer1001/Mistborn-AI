@@ -54,6 +54,8 @@
     "src/engine/advantageDataGen.ts",
     "src/engine/advantageTrain.ts",
     "src/engine/advantageTest.ts",
+    "src/engine/winFinderTest.ts",
+    "src/engine/noPeekTest.ts",
     "src/engine/valueTrain.ts",
     "src/engine/henryReplayGen.ts",
     "src/engine/henryDivergence.ts",

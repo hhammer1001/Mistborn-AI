@@ -88,3 +88,7 @@ export const ZOOM_DECISION_STEPS = 1500;
 export const ZOOM_LETHAL_STEPS = 1000;
 /** Anvil mission-burst solver (old 50 ms). */
 export const BURST_STEPS = 1000;
+/** Anvil win finder: one search for a winning turn. */
+export const WIN_FINDER_STEPS = 3000;
+/** Anvil win finder: finishing a line after new cards are seen. */
+export const WIN_FINDER_PLAN_STEPS = 200;
