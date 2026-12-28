@@ -1,0 +1,23 @@
+client/src/App.tsx
+  s_f348860763024f::t_b55cca3575ce65 429-430,438,511,515,550-551
+client/src/components/GameOverScreen.tsx
+  s_f348860763024f::t_b55cca3575ce65 18-19,36,42,102-105
+client/src/hooks/useGame.ts
+  s_f348860763024f::t_b55cca3575ce65 43-44,50,821-822,826-828,832-835,891
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad4f45d38e95aaf8ab31fb178221aac9df307b4c",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
