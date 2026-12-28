@@ -1,0 +1,44 @@
+client/src/components/RecapBody.tsx
+  s_f348860763024f::t_2cffcbb86090ad 1,6,10,21,26,34-42,45
+client/src/engine/player.ts
+  s_f348860763024f::t_9c3bd64b430a0b 746-753,759,762-763,1355
+client/src/components/TurnRecap.tsx
+  s_f348860763024f::t_2cffcbb86090ad 60
+client/src/engine/synergyBot.ts
+  s_f348860763024f::t_9c3bd64b430a0b 407
+client/src/engine/bot.ts
+  s_f348860763024f::t_9c3bd64b430a0b 311
+client/src/hooks/useTurnSideEffects.ts
+  s_f348860763024f::t_2cffcbb86090ad 76,79-81,96-98
+client/src/App.css
+  s_f348860763024f::t_2cffcbb86090ad 2778-2779,2781-2793
+  s_f348860763024f::t_ede6d5e84fa3a4 2780
+client/src/engine/twitchBot.ts
+  s_f348860763024f::t_9c3bd64b430a0b 121
+client/src/engine/woaSessionTest.ts
+  s_f348860763024f::t_10ace33a7ec3cb 187-200
+  s_f348860763024f::t_3c7231ff9a47e0 169-186
+client/src/engine/squashBot.ts
+  s_f348860763024f::t_9c3bd64b430a0b 737-741
+  s_f348860763024f::t_3d43ab2a9ae429 747
+client/src/engine/webPlayer.ts
+  s_f348860763024f::t_9c3bd64b430a0b 233-234,237
+client/src/components/CardAccordion.tsx
+  s_f348860763024f::t_2cffcbb86090ad 20-25,41,45-46,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a231f2724155a8ecb1e714fe043cdf59fd63b6db",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
