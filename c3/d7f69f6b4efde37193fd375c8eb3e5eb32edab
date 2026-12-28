@@ -1,0 +1,47 @@
+client/src/engine/woaCardTest.ts
+  s_f348860763024f::t_e2a0b25fbdd196 9-10,295,297
+  s_f348860763024f::t_a1c118764362d2 326-370
+  s_f348860763024f::t_b35514e4e44ebe 271-272,282-294,296,298-325
+  s_f348860763024f::t_24bce003df5ee1 371-372
+client/src/engine/player.ts
+  s_f348860763024f::t_b35514e4e44ebe 610-611,673-678,697,776,1263-1265,1813,1818
+  s_f348860763024f::t_a1c118764362d2 679-695,698-700,1089,1094-1097,1530,1579
+client/src/components/LogDetailPopup.tsx
+  s_f348860763024f::t_a1c118764362d2 5,142
+client/src/hooks/useTurnSideEffects.ts
+  s_f348860763024f::t_a1c118764362d2 26-32,34,70-95,113-114
+  s_f348860763024f::t_963f5f86b8890b 115
+client/src/engine/session.ts
+  s_f348860763024f::t_a1c118764362d2 224,529-538,1296,1340-1342,2239-2240,2242-2243
+client/src/components/RecapBody.tsx
+  s_f348860763024f::t_a1c118764362d2 1-42
+client/src/components/TurnRecap.tsx
+  s_f348860763024f::t_92c855c8e14c87 1,16-17,24,29,41-43,51-52
+  s_f348860763024f::t_a1c118764362d2 4,13-15,18,20,22-23,25,28,30-31,33-35,37,39-40,44,46,50,53,55
+client/src/types/game.ts
+  s_f348860763024f::t_a1c118764362d2 127-129
+client/src/engine/woaState.ts
+  s_f348860763024f::t_a1c118764362d2 47-49
+  s_f348860763024f::t_b35514e4e44ebe 50,68,76-79
+client/src/components/CardAccordion.tsx
+  s_f348860763024f::t_a1c118764362d2 1-59
+client/src/App.css
+  s_f348860763024f::t_a1c118764362d2 2691-2694,2698-2713,2744-2747,2749-2796,2798-2814
+  s_f348860763024f::t_92c855c8e14c87 2748,2797
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c3d7f69f6b4efde37193fd375c8eb3e5eb32edab",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
