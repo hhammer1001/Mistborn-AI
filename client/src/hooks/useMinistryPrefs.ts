@@ -1,9 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
-import { BOT_TYPES, VICTORY_TYPES, RANDOM_ANY, RANDOM_NEW, type BotType, type VictoryType } from "../data/ministrySigils";
+import { RANDOM_ANY, RANDOM_NEW, type BotType } from "../data/ministrySigils";
 
 const KEY_SIGIL          = "ministry.sigil";
 const KEY_FLARED         = "ministry.flared";
-const KEY_FILTER         = "ministry.filter";
 const KEY_LOG_VISIBLE    = "ministry.logVisibleFilters";
 const KEY_BOT_CFG        = "mistborn.botConfig";
 const KEY_LANDS_UNLOCKED = "mistborn.landsUnlocked";
@@ -28,23 +27,6 @@ export const DEFAULT_BOT_CONFIG: BotSetupConfig = {
   firstPlayer: "random",
   testDeck: false,
   woa: true,
-};
-
-export type LogMode = "all" | "bot" | "human";
-export type FirstPlayerFilter = "all" | "me" | "opp";
-
-export interface LogFilter {
-  mode: LogMode;
-  bots: BotType[];
-  victories: VictoryType[];
-  firstPlayer: FirstPlayerFilter;
-}
-
-export const DEFAULT_FILTER: LogFilter = {
-  mode: "all",
-  bots: [...BOT_TYPES],
-  victories: [...VICTORY_TYPES],
-  firstPlayer: "all",
 };
 
 /** Filter controls the full Ministry Log can show, and which ones appear by
@@ -87,9 +69,6 @@ export function useMinistryPrefs() {
   const [sigil, setSigilState]   = useState<string>(() => localStorage.getItem(KEY_SIGIL)  ?? "steel");
   const [flared, setFlaredState] = useState<boolean>(() => localStorage.getItem(KEY_FLARED) === "true");
   const [botConfig, setBotConfigState] = useState<BotSetupConfig>(loadBotConfig);
-  const [filter, setFilterState] = useState<LogFilter>(() =>
-    readJSON<LogFilter>(KEY_FILTER, DEFAULT_FILTER),
-  );
   const [logVisibleFilters, setLogVisibleState] = useState<LogFilterKey[]>(() =>
     readJSON<LogFilterKey[]>(KEY_LOG_VISIBLE, DEFAULT_LOG_VISIBLE),
   );
@@ -113,11 +92,6 @@ export function useMinistryPrefs() {
   const setBotConfig = useCallback((cfg: BotSetupConfig) => {
     setBotConfigState(cfg);
     localStorage.setItem(KEY_BOT_CFG, JSON.stringify(cfg));
-  }, []);
-
-  const setFilter = useCallback((f: LogFilter) => {
-    setFilterState(f);
-    localStorage.setItem(KEY_FILTER, JSON.stringify(f));
   }, []);
 
   const setLogVisibleFilters = useCallback((keys: LogFilterKey[]) => {
@@ -147,7 +121,6 @@ export function useMinistryPrefs() {
       if (ev.key === KEY_SIGIL && ev.newValue)  setSigilState(ev.newValue);
       if (ev.key === KEY_FLARED)                setFlaredState(ev.newValue === "true");
       if (ev.key === KEY_BOT_CFG && ev.newValue) setBotConfigState(loadBotConfig());
-      if (ev.key === KEY_FILTER && ev.newValue)  setFilterState(readJSON<LogFilter>(KEY_FILTER, DEFAULT_FILTER));
       if (ev.key === KEY_LOG_VISIBLE && ev.newValue) setLogVisibleState(readJSON<LogFilterKey[]>(KEY_LOG_VISIBLE, DEFAULT_LOG_VISIBLE));
       if (ev.key === KEY_LANDS_UNLOCKED) setLandsUnlockedState(ev.newValue === "true");
       if (ev.key === KEY_LANDS_ENABLED)  setLandsEnabledState(ev.newValue === "true");
@@ -160,7 +133,6 @@ export function useMinistryPrefs() {
     sigil, setSigil,
     flared, setFlared,
     botConfig, setBotConfig,
-    filter, setFilter,
     logVisibleFilters, setLogVisibleFilters,
     landsUnlocked, setLandsUnlocked,
     landsEnabled, setLandsEnabled,

@@ -19,6 +19,22 @@ export const CHARACTER_IMAGES: Record<string, string> = {
   Elend:   "/cards/elend-emperor.png",
 };
 
+/** The painting from a hero's card, cropped free of the rules text. Undefined
+ *  for "Random" and anything else that isn't a hero. */
+export function heroArt(key: string): string | undefined {
+  return key in CHARACTER_IMAGES ? `/cards/heroes/${key}.webp` : undefined;
+}
+
+/** Titles printed on the original five cards. The expansion heroes carry
+ *  theirs in CHARACTER_DEFS, where it is part of the name used in play. */
+const BASE_TITLE: Record<string, string> = {
+  Kelsier: "The Survivor", Vin: "The Warrior", Marsh: "The Spy", Shan: "The Noble",
+};
+
+export function heroTitle(key: string): string | undefined {
+  return CHARACTER_DEFS[key]?.title ?? BASE_TITLE[key];
+}
+
 /** Metal index gating each character's ability I. Derived from the card data
  *  so a new character never needs a second edit here. */
 export const CHARACTER_METAL: Record<string, number> = Object.fromEntries(

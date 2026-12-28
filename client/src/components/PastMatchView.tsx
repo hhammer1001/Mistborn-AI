@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { db } from "../lib/instantdb";
 import { GameOverScreen } from "./GameOverScreen";
+import { Modal } from "./Modal";
 import {
   reconstructPostgame,
   hasFullSnapshot,
@@ -99,32 +100,27 @@ export function PastMatchView({ matchId, userId, onBack, onReplay }: Props) {
 
   return (
     <>
-      <div className="pm-controls">
-        {otherPlayer && (
-          <button
-            className="gg-btn gg-btn-ghost"
-            onClick={() => setPerspective(otherPerspective)}
-            title="Switch perspective"
-          >
-            View as {otherPlayer.name}
-          </button>
-        )}
-        {typeof match.seed === "number" && (
-          <button
-            className="gg-btn gg-btn-primary"
-            onClick={() => setReplayPickerOpen(true)}
-          >
-            Replay with same seed
-          </button>
-        )}
-      </div>
       <GameOverScreen
         gameState={gameState}
         you={you}
         opp={opp}
         log={log}
         youWon={youWon}
-        backLabel="Back to Ministry"
+        backLabel="Back to Records"
+        extraActions={
+          <>
+            {typeof match.seed === "number" && (
+              <button className="gg-btn gg-btn-ghost" onClick={() => setReplayPickerOpen(true)}>
+                Replay with Same Seed
+              </button>
+            )}
+            {otherPlayer && (
+              <button className="gg-btn gg-btn-ghost" onClick={() => setPerspective(otherPerspective)}>
+                View as {otherPlayer.name}
+              </button>
+            )}
+          </>
+        }
         reviewSource={match.actionLog ? { match, players, seat: effectivePerspective } : null}
         onBack={onBack}
       />
@@ -163,9 +159,9 @@ function ReplaySeatPicker({
     return `${p.name} — ${p.character}${first}`;
   };
   return (
-    <div className="pm-overlay" onClick={onCancel}>
-      <div className="pm-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Replay with same seed</h3>
+    <Modal className="pm-overlay" labelledBy="pm-title" onClose={onCancel}>
+      <div className="pm-dialog">
+        <h3 id="pm-title">Replay with same seed</h3>
         <p>Pick the seat you want to play. The other seat will be filled by a bot.</p>
         <div className="pm-seat-row">
           <button className="gg-btn gg-btn-primary" onClick={() => onPick(0)}>{seatLabel(p0)}</button>
@@ -173,7 +169,7 @@ function ReplaySeatPicker({
         </div>
         <button className="gg-btn gg-btn-ghost" onClick={onCancel}>Cancel</button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -259,29 +259,7 @@ html.phone-landscape .turn-recap-panel {
 
 /* ── Menu shell / setup / lobby (phone landscape) ─────────────────── */
 
-/* The fixed 320px sidebar eats 38% of an 844px screen; drop it. Sign-in
-   stays reachable through OnlineSetupView's own auth gate. */
-html.phone-landscape .ms-shell {
-  grid-template-columns: 1fr;
-}
-
-html.phone-landscape .ms-sidebar {
-  display: none;
-}
-
-html.phone-landscape .ms-stage {
-  gap: 10px;
-  padding: 12px;
-  overflow-y: auto;
-}
-
-html.phone-landscape .ms-brand {
-  font-size: 2rem;
-}
-
-html.phone-landscape .ms-brand-sub {
-  letter-spacing: 0.3em;
-}
+/* Bar, Play, Records: see the phone section of menu.css. */
 
 /* Lobby / character select — .game-setup already scrolls vertically. */
 html.phone-landscape .game-setup {

@@ -1,0 +1,456 @@
+/* ════════════════════════════════════════════════════════════════════
+   Menu screens: the top bar (.mb), the Play screen (.pv), and how Records,
+   Cards and a finished match sit under them. Shared colors and fonts come
+   from App.css. The phone section is at the end.
+   ════════════════════════════════════════════════════════════════════ */
+
+.ms-main { position: relative; z-index: 2; min-height: 0; }
+.ms-main > * { height: 100%; }
+.ms-records[hidden] { display: none; }
+.ms-main .ms-stage { overflow-y: auto; justify-content: safe center; }
+
+/* ── Top bar ── */
+.mb {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: stretch;
+  height: 3.3rem;
+  padding: 0 1.1rem 0 0.7rem;
+  background: linear-gradient(180deg, #0d0e1c, #0a0b16);
+  border-bottom: 1px solid var(--gold-dim);
+}
+.mb button { background: none; border: 0; color: inherit; cursor: pointer; }
+.mb button:focus-visible, .pv button:focus-visible, .pv :is(select, input):focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+.mb-stamp {
+  width: 3rem;
+  background-size: 2.7rem !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  mix-blend-mode: screen;
+  transition: filter 240ms ease;
+}
+/* drop-shadow follows the symbol's outline rather than its box */
+.mb-stamp:hover, .mb-stamp.is-active {
+  filter: brightness(1.12) drop-shadow(0 0 3px #ff2a2a) drop-shadow(0 0 9px #ff1818);
+}
+.mb-brand {
+  align-self: center;
+  margin: 0 1.6rem 0 0.4rem;
+  font: 700 1.3rem var(--font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 24px rgba(201, 164, 74, 0.35);
+}
+.mb-tabs { display: flex; }
+.mb-tabs button {
+  padding: 0 1.1rem;
+  font: 600 0.92rem var(--font-display);
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  border-bottom: 3px solid transparent;
+  border-top: 3px solid transparent;
+}
+.mb-tabs button:hover { color: var(--text); }
+.mb-tabs button[aria-current] { color: var(--gold-bright); border-bottom-color: var(--gold); }
+
+.mb-file-btn {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.5rem;
+  font: 600 0.88rem var(--font-display);
+}
+.mb-file-btn:hover { color: var(--gold-bright); }
+.mb-medallion {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 1px solid var(--gold-dim);
+  background: #121220;
+  display: grid;
+  place-items: center;
+}
+.mb-medallion img { width: 94%; height: 94%; object-fit: contain; border-radius: 50%; }
+.mb-medallion[data-atium-flat="true"] { background: #c8c8d4; }
+.mb-medallion[data-atium-flat="true"] img { mix-blend-mode: multiply; }
+.mb-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-tally { font-size: 0.82rem; white-space: nowrap; }
+.mb-tally b { color: var(--gold-bright); }
+.mb-tally i { color: #b9805c; font-style: normal; }
+
+.mb-file {
+  position: fixed;
+  inset: 3.6rem 0.8rem auto auto;
+  width: 16rem;
+  margin: 0;
+  padding: 0.6rem;
+  color: var(--text);
+  background: linear-gradient(180deg, #14152a, #0b0c18);
+  border: 1px solid var(--gold-dim);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+}
+.mb-file-note { padding: 0.4rem 0.6rem 0.6rem; font-size: 0.88rem; color: var(--text-dim); }
+.mb-file button, .mb-file label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem;
+  font: 600 0.84rem var(--font-display);
+  text-align: left;
+  cursor: pointer;
+}
+.mb-file button:hover { background: rgba(201, 164, 74, 0.1); color: var(--gold-bright); }
+.mb-file .primary { background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #0a0a14; }
+.mb-file .primary:hover { color: #0a0a14; background: var(--gold-bright); }
+.mb-file input { accent-color: var(--gold); width: 1rem; height: 1rem; }
+
+/* The sigil picker hangs from the same corner. */
+.ms-metal-picker { position: fixed; inset: 3.8rem 0.8rem auto auto; }
+.ms-metal-picker::before { display: none; }
+
+/* ── Play ── */
+.pv { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
+.pv-duel { position: relative; overflow: hidden; background: #07070f; }
+.pv button { border: 0; border-radius: 0; color: inherit; cursor: pointer; }
+.pv-side {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: none;
+  text-align: left;
+  font-family: var(--font-body);
+}
+/* One slanted seam: each side is clipped to its half. */
+.pv-side.you { clip-path: polygon(0 0, 53.7% 0, 46.1% 100%, 0 100%); }
+.pv-side.opp { clip-path: polygon(54% 0, 100% 0, 100% 100%, 46.4% 100%); }
+.pv-art {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 54%;
+  background-size: cover;
+  background-position: 50% 16%;
+  transition: filter 0.25s;
+}
+.pv-side.opp .pv-art { inset: 0 0 0 auto; transform: scaleX(-1); }
+.pv-side:not(.active) .pv-art { filter: saturate(0.6) brightness(0.62); }
+button.pv-side:not(.active):hover .pv-art { filter: saturate(0.85) brightness(0.85); }
+/* Random, or nobody there yet: the Ministry's seal in the mist */
+.pv-art.mist {
+  background-color: #1a1a2c;
+  background-size: auto 62%;
+  background-position: 50% 26%;
+  background-repeat: no-repeat;
+  background-blend-mode: screen;
+}
+.pv-side::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(0deg, rgba(8, 8, 18, 0.95) 5%, rgba(8, 8, 18, 0.72) 48%, transparent);
+}
+.pv-plate {
+  position: absolute;
+  z-index: 1;
+  bottom: 1.1rem;
+  width: 40%;
+  display: flex;
+  flex-direction: column;
+}
+.pv-side.you .pv-plate { left: 1.6rem; }
+.pv-side.opp .pv-plate { right: 1.6rem; text-align: right; }
+.pv-plate .who { font-size: 1.02rem; font-weight: 700; }
+.pv-side.active .who { color: var(--gold-bright); }
+.pv-plate .name {
+  font: 700 2.7rem/1.05 var(--font-display);
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 18px #000;
+}
+.pv-plate .title { font: 600 1.05rem var(--font-display); color: var(--gold); }
+.pv-plate .power { margin-top: 0.25rem; font-size: 1rem; }
+
+.hero-power { display: inline-flex; align-items: center; gap: 0.4rem; }
+.hero-power > img { border-radius: 50%; }
+.hero-power-colon { font-weight: 700; }
+.hero-power-text { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Keyword badge, as printed on the cards */
+.hero-power-word {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #a9a9b4;
+  border-radius: 4px;
+  background: #3a3a44;
+  font: 700 0.95em var(--font-body);
+  text-transform: uppercase;
+}
+
+.pv-strip {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+  padding: 2px 0;
+  background: #07070f;
+  border-top: 1px solid var(--gold-dim);
+}
+.pv-strip button {
+  position: relative;
+  height: 4.6rem;
+  background-color: #1a1a2c;
+  background-size: cover;
+  background-position: 50% 10%;
+  filter: brightness(0.75);
+}
+.pv-strip button.random { background-size: auto 78%; background-repeat: no-repeat; background-position: 50% 0; background-blend-mode: screen; }
+.pv-strip button:hover { filter: none; }
+.pv-strip button[aria-pressed="true"] { filter: none; box-shadow: inset 0 0 0 3px var(--gold-bright); }
+.pv-strip span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.9rem 0.2rem 0.25rem;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
+  font: 700 0.78rem/1.1 var(--font-body);
+  color: #fff;
+}
+
+.pv-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  min-height: 4.6rem;
+  padding: 0.7rem 1.6rem 1.5rem;
+  background: linear-gradient(180deg, #14152a, #0b0c18);
+}
+.pv-seg { display: flex; border: 1px solid var(--border-light); background: #07070f; padding: 2px; }
+.pv-seg button { background: none; padding: 0.5rem 0.95rem; font: 600 0.88rem var(--font-display); color: var(--text-dim); }
+.pv-seg button[aria-pressed="true"] { background: rgba(201, 164, 74, 0.2); color: var(--gold-bright); }
+.pv-field { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; color: var(--text-dim); white-space: nowrap; }
+.pv-field select, .pv-join input {
+  padding: 0.5rem 0.6rem;
+  font: 500 0.95rem var(--font-body);
+  color: var(--text);
+  background: #07070f;
+  border: 1px solid var(--border-light);
+  border-radius: 0;
+}
+.pv-checks { display: grid; gap: 0.15rem; font-size: 0.92rem; white-space: nowrap; }
+.pv-checks label { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.pv-checks input { width: 1rem; height: 1rem; accent-color: var(--gold); }
+.pv .pv-go {
+  margin-left: auto;
+  padding: 0.7rem 2.2rem;
+  font: 700 1.1rem var(--font-display);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #0a0a14;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  border-radius: 2px;
+}
+.pv .pv-go:hover { filter: brightness(1.1); }
+.pv .pv-quiet {
+  padding: 0.5rem 0.8rem;
+  font: 600 0.84rem var(--font-display);
+  white-space: nowrap;
+  background: none;
+  border: 1px solid var(--gold-dim);
+}
+.pv .pv-quiet:hover { color: var(--gold-bright); border-color: var(--gold); }
+.pv button:disabled { opacity: 0.5; cursor: default; }
+.pv-blurb {
+  position: absolute;
+  left: 1.6rem;
+  right: 1.6rem;
+  bottom: 0.4rem;
+  font-size: 0.84rem;
+  font-style: italic;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-room, .pv-join { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; color: var(--text-dim); white-space: nowrap; }
+.pv-room b { font: 700 1.8rem var(--font-display); letter-spacing: 0.16em; color: var(--gold-bright); }
+.pv-join input { width: 5.4rem; text-align: center; letter-spacing: 0.16em; }
+.pv-note { font-size: 0.95rem; color: var(--text-dim); }
+.pv-note.waiting { margin-left: auto; font-style: italic; }
+.pv-note.error { margin-left: auto; color: #ff8d80; }
+
+/* ── Records ── */
+.ms-main .mlog { height: 100%; padding: 1.2rem 1.6rem; }
+.mlog-hdr { align-items: center; padding-bottom: 0.7rem; margin-bottom: 0.9rem; }
+.mlog-hdr .titles { flex-direction: row; align-items: baseline; gap: 0.9rem; }
+.mlog-hdr .eyebrow { font-size: 1.05rem; letter-spacing: 0.08em; color: var(--text-dim); }
+.mlog-hdr h1 { font-size: 1.7rem; }
+.mlog-hdr .sub { font-size: 0.95rem; letter-spacing: 0.04em; text-transform: none; color: var(--gold); }
+.mlog-stats, .mlog-filters { margin-bottom: 0.8rem; }
+.mlog td { padding-block: 0; height: 3.1rem; }
+.mlog tr.detail td { height: auto; }
+.mlog .matchup { padding-left: 0; }
+.matchup-cell { display: flex; align-items: center; gap: 0.7rem; }
+.faces { display: flex; flex: none; }
+.faces img { width: 3.1rem; height: 3.1rem; object-fit: cover; object-position: 50% 10%; display: block; }
+.faces img + img { transform: scaleX(-1); }
+.matchup-open { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.matchup-open span { display: block; line-height: 1.25; white-space: nowrap; }
+.matchup-open .versus { font-size: 0.88em; color: var(--text-dim); }
+.chev-btn { background: none; border: 0; color: inherit; cursor: pointer; padding: 0.6rem; }
+.mlog-empty { line-height: 1.7; }
+.mlog-empty .mlog-open-review { margin-top: 1rem; }
+
+/* ── Cards ── */
+.ms-main .card-gallery { height: 100%; padding-top: 1.4rem; }
+.gallery-header { margin-bottom: 1.4rem; }
+
+/* ── A finished match ── */
+.ms-main .gg-scene { height: 100%; }
+.ms-main :is(.pm-centered, .pm-legacy) { min-height: 100%; }
+.gg-scene > .gg-hero {
+  position: absolute;
+  z-index: 0;
+  inset: 0 auto 0 0;
+  width: min(48%, 60rem);
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  opacity: 0.55;
+  mask-image: linear-gradient(90deg, #000 45%, transparent);
+}
+.gg-loss > .gg-hero { filter: grayscale(0.75) brightness(0.8); }
+.gg-scene {
+  grid-template: "header chronicle" auto "inscr chronicle" minmax(0, 1fr) "actions actions" auto / minmax(330px, 38%) minmax(0, 1fr);
+  gap: 1.2rem 2.4rem;
+  padding: 2rem 2rem 1.4rem;
+}
+.gg-outcome { font-size: clamp(2rem, 4.7vw, 4.4rem); }
+.gg-inscription { background: rgba(8, 8, 18, 0.66); padding: 0.6rem; overflow-y: auto; }
+.gg-actions { gap: 0.6rem; }
+.gg-actions .gg-btn { padding: 0.75rem 1.1rem; letter-spacing: 0.08em; }
+.gg-actions .gg-btn-ghost { background: rgba(8, 8, 18, 0.8); color: var(--text); }
+
+/* ── Phone, held wide. The root font shrinks with the board there, so text
+      and tap sizes are set in px. ── */
+html.phone-landscape .mb { height: 42px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left)); }
+html.phone-landscape .mb-stamp { width: 38px; background-size: 34px !important; }
+html.phone-landscape .mb-brand { font-size: 17px; margin: 0 10px 0 2px; }
+html.phone-landscape .mb-tabs button { font-size: 15px; padding: 0 14px; }
+html.phone-landscape .mb-file-btn { font-size: 14px; gap: 7px; }
+html.phone-landscape .mb-medallion { width: 28px; height: 28px; }
+html.phone-landscape .mb-name { max-width: 110px; }
+html.phone-landscape .mb-tally { font-size: 13px; }
+html.phone-landscape .mb-file { inset: 46px 8px auto auto; width: 240px; max-height: calc(100dvh - 54px); overflow-y: auto; padding: 6px; }
+html.phone-landscape .mb-file-note { font-size: 14px; padding: 4px 8px; }
+html.phone-landscape .mb-file :is(button, label) { font-size: 15px; padding: 11px 8px; }
+html.phone-landscape .ms-metal-picker { inset: 46px 8px auto auto; max-height: calc(100dvh - 54px); overflow-y: auto; }
+
+html.phone-landscape .ms-metal-picker { padding: 12px; }
+html.phone-landscape .ms-metal-grid { grid-template-columns: repeat(5, 64px); }
+html.phone-landscape :is(.ms-metal-picker-head, .ms-flared-row) { font-size: 13px; letter-spacing: 0.08em; }
+html.phone-landscape .ms-token-btn .label { font-size: 10px; letter-spacing: 0; }
+
+html.phone-landscape .pv-plate { bottom: 8px; }
+html.phone-landscape .pv-side.you .pv-plate { left: max(14px, env(safe-area-inset-left)); }
+html.phone-landscape .pv-side.opp .pv-plate { right: max(14px, env(safe-area-inset-right)); }
+html.phone-landscape .pv-plate .who { font-size: 14px; }
+html.phone-landscape .pv-plate .name { font-size: 27px; }
+html.phone-landscape .pv-plate .title { font-size: 14px; }
+html.phone-landscape .pv-plate .power { font-size: 14px; margin: 0; line-height: 1.2; }
+html.phone-landscape .pv-strip button { height: 50px; }
+html.phone-landscape .pv-strip span { font-size: 11.5px; padding: 10px 1px 2px; }
+html.phone-landscape .pv-bar { min-height: 56px; padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); gap: 10px; }
+html.phone-landscape .pv-seg button { font-size: 14px; padding: 9px 11px; }
+html.phone-landscape .pv-field { font-size: 14px; gap: 6px; }
+html.phone-landscape :is(.pv-field select, .pv-join input) { font-size: 16px; padding: 8px 5px; }
+html.phone-landscape .pv-join input { width: 72px; }
+html.phone-landscape .pv-checks { font-size: 14px; }
+html.phone-landscape .pv-checks label { min-height: 22px; }
+html.phone-landscape .pv-checks input { width: 16px; height: 16px; }
+html.phone-landscape .pv .pv-go { font-size: 17px; padding: 10px 24px; }
+html.phone-landscape .pv .pv-quiet { font-size: 14px; padding: 9px 10px; }
+html.phone-landscape :is(.pv-room, .pv-join, .pv-note) { font-size: 14px; gap: 7px; }
+html.phone-landscape .pv-room b { font-size: 22px; }
+html.phone-landscape .pv-blurb { display: none; }
+
+/* Records: the whole page scrolls, so the list isn't squeezed to nothing. */
+html.phone-landscape .ms-main .mlog { padding: 8px 12px; overflow-y: auto; }
+html.phone-landscape .mlog-hdr { margin-bottom: 8px; padding-bottom: 6px; }
+html.phone-landscape .mlog-hdr h1 { font-size: 20px; }
+html.phone-landscape .mlog-hdr :is(.eyebrow, .sub) { font-size: 14px; }
+html.phone-landscape .mlog .seg button { font-size: 14px; padding: 8px 12px; }
+html.phone-landscape .mlog-stats .stat { padding: 7px 10px; }
+html.phone-landscape .mlog-stats :is(.v, .stat.highlight .v, .spark-cell .v) { font-size: 17px; white-space: nowrap; }
+html.phone-landscape .mlog-stats .k { font-size: 11px; letter-spacing: 0; }
+html.phone-landscape .mlog-stats .spark-svg { height: 22px !important; }
+html.phone-landscape .mlog-filters { padding: 6px 10px; gap: 6px 10px; }
+html.phone-landscape .mlog-filters :is(.fgroup > label, .search > label, .scope-label) { display: none; }
+html.phone-landscape .mlog-filters .search { flex-direction: row; }
+html.phone-landscape .mlog-filters .search input { min-width: 0; width: 130px; }
+html.phone-landscape .mlog-filters .ms-multi-btn { min-width: 0; }
+html.phone-landscape .mlog-filters .customize-item { font-size: 14px; }
+html.phone-landscape .mlog-filters .search .seg button { font-size: 13px; padding: 7px 8px; }
+html.phone-landscape .mlog-filters .fgroup:first-child { padding-right: 0; border: 0; }
+html.phone-landscape .mlog-filters :is(select, .ms-multi-btn, .customize-btn, .mlog-clear) { font-size: 14px; }
+html.phone-landscape .mlog-filters .search input { font-size: 16px; }
+html.phone-landscape .mlog-table-wrap { flex: none; overflow: visible; }
+html.phone-landscape .mlog-chart-wrap { flex: none; min-height: 300px; }
+html.phone-landscape .mlog thead th { font-size: 11px; padding: 7px 6px; letter-spacing: 0; top: -8px; }
+html.phone-landscape .mlog td { font-size: 14px; padding: 0 6px; height: 48px; }
+html.phone-landscape .mlog tr.detail td { padding: 0; }
+html.phone-landscape .faces img { width: 48px; height: 48px; }
+html.phone-landscape .mlog :is(.vic, .strat, .chip, .meta-line, .mode-pill) { font-size: 13px; }
+html.phone-landscape .chev-btn { padding: 14px 12px; }
+/* Mode is in the opponent's name; first player is in the opened row. */
+html.phone-landscape .mlog tr:not(.detail) > :is(th, td):is(:nth-child(1), :nth-child(4), :nth-child(5)) { display: none; }
+
+html.phone-landscape .gallery-section :is(.gallery-label, h3) { font-size: 13px; }
+
+/* Game review and the seat picker */
+html.phone-landscape .gr-panel :is(p, td, th, li, span, h4) { font-size: 13px; }
+html.phone-landscape .pm-dialog { padding: 14px 18px; }
+html.phone-landscape :is(.gr-panel, .pm-dialog) .gg-btn { font-size: 13px; letter-spacing: 0.04em; padding: 9px 12px; }
+
+/* A finished match: two columns, with every button in one row below. */
+html.phone-landscape .gg-scene {
+  grid-template: "header chronicle" auto "inscr chronicle" minmax(0, 1fr) "actions actions" auto / 330px minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 10px 14px;
+}
+html.phone-landscape .gg-outcome { font-size: 34px; }
+html.phone-landscape .gg-eyebrow { display: none; }
+html.phone-landscape .gg-subtitle { font-size: 14px; line-height: 1.25; }
+html.phone-landscape .gg-header { gap: 5px; padding: 0; }
+html.phone-landscape .gg-inscription { gap: 4px 8px; padding: 4px; overflow-y: auto; }
+html.phone-landscape .gg-inscr { padding: 3px 0 3px 9px; gap: 0; }
+html.phone-landscape .gg-inscr-label { font-size: 10.5px; letter-spacing: 0.05em; }
+html.phone-landscape .gg-inscr-value { font-size: 16px; }
+html.phone-landscape .gg-chronicle { gap: 5px; }
+html.phone-landscape .gg-chronicle-label span:first-child { font-size: 12px; letter-spacing: 0.2em; }
+html.phone-landscape .gg-chronicle .activity-log { max-height: none; padding: 8px 10px; }
+html.phone-landscape .gg-actions { gap: 6px; }
+html.phone-landscape .gg-chronicle .activity-log :is(li, p, span, div, h4) { font-size: 13px; }
+html.phone-landscape .gg-actions .gg-btn { font-size: 11.5px; letter-spacing: 0; padding: 10px 9px; white-space: nowrap; }
+html.phone-landscape .gg-actions svg { display: none; }
+
+/* The smallest phones (under 740px wide): drop the words the controls can do
+   without. */
+@media (max-width: 740px) {
+  html.phone-landscape :is(.mb-brand, .pv-field > span, .pv-room > span, .pv-note.waiting) { display: none; }
+  html.phone-landscape .pv-bar { gap: 8px; }
+  html.phone-landscape .pv .pv-go { padding-inline: 18px; }
+  html.phone-landscape .pv-plate .power { font-size: 13px; }
+  html.phone-landscape .pv-strip span { font-size: 10px; }
+  html.phone-landscape .mlog-filters { flex-wrap: wrap; }
+  html.phone-landscape .mlog-stats .stat { padding: 6px; }
+  html.phone-landscape .mlog-stats .spark-svg { display: none; }
+  html.phone-landscape .mlog tr:not(.detail) > :is(th, td):is(:nth-child(8), :nth-child(9)) { display: none; }
+  html.phone-landscape .gg-scene { grid-template-columns: 270px minmax(0, 1fr); }
+  html.phone-landscape .gg-actions .gg-btn { font-size: 10.5px; padding: 10px 6px; }
+  html.phone-landscape .gg-actions { gap: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-ash-layer { animation: none; }
+  .pv-art { transition: none; }
+}

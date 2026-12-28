@@ -42,9 +42,9 @@ export function useLobby(userId: string | undefined, userName: string | undefine
 
   const isHost = room ? room.hostId === userId : false;
   const isGuest = room ? room.guestId === userId : false;
-  const myRole = isHost ? "host" : isGuest ? "guest" : null;
+  const myRole: "host" | "guest" | null = isHost ? "host" : isGuest ? "guest" : null;
 
-  const createRoom = useCallback(async () => {
+  const createRoom = useCallback(async (character = "Random") => {
     if (!userId) return;
     setError(null);
     const newId = id();
@@ -56,7 +56,7 @@ export function useLobby(userId: string | undefined, userName: string | undefine
           status: "waiting",
           hostId: userId,
           hostName: userName || "Player 1",
-          hostCharacter: "Random",
+          hostCharacter: character,
           hostReady: false,
           guestId: "",
           guestName: "",
@@ -73,7 +73,7 @@ export function useLobby(userId: string | undefined, userName: string | undefine
   }, [userId, userName]);
 
   const joinRoom = useCallback(
-    async (code: string) => {
+    async (code: string, character = "Random") => {
       if (!userId) return;
       setError(null);
       try {
@@ -94,21 +94,23 @@ export function useLobby(userId: string | undefined, userName: string | undefine
           setError("You can't join your own room");
           return;
         }
-        // Join as guest — default to "Random" (resolved at game-start time).
+        // Join as guest. "Random" is resolved at game-start time.
         await db.transact(
           db.tx.rooms[found.id].update({
             guestId: userId,
             guestName: userName || "Player 2",
-            guestCharacter: "Random",
+            guestCharacter: character,
             status: "character_select",
           })
         );
+        // Close the room this player was holding open, now that the join worked.
+        if (room && isHost) await db.transact(db.tx.rooms[room.id].delete());
         setRoomId(found.id);
       } catch {
         setError("Failed to join room");
       }
     },
-    [userId, userName]
+    [userId, userName, room, isHost]
   );
 
   const selectCharacter = useCallback(

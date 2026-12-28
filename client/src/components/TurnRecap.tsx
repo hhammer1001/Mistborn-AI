@@ -6,8 +6,6 @@ import { RecapBody } from "./RecapBody";
 interface Props {
   recap: TurnRecapData | null;
   onDone: () => void;
-  /** When true, wait for flashes to finish first. */
-  waiting: boolean;
 }
 
 /** How long the recap stays up; longer when there are cards to look at. */
@@ -17,12 +15,15 @@ const DURATION_WITH_CARDS = 4500;
 const DURATION_AFTER_LOOK = 1500;
 const FADE_OUT = 220;
 
-/** Recap of the opponent's turn. Closes by itself, but not while pointed at. */
-export function TurnRecap({ recap, onDone, waiting }: Props) {
+/** Recap of the opponent's turn. A click anywhere clears it; otherwise it
+ *  closes by itself, but not while pointed at. */
+export function TurnRecap({ recap, onDone }: Props) {
   const [held, setHeld] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const looked = useRef(false);
-  const visible = !!recap && !waiting;
+  // Touch has no hover, so a tap on a squeezed card opens it instead.
+  const opensCard = useRef(false);
+  const visible = !!recap;
 
   useEffect(() => {
     if (!visible || held) return;
@@ -43,14 +44,29 @@ export function TurnRecap({ recap, onDone, waiting }: Props) {
     looked.current = false;
   }, [visible]);
 
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onDone(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible, onDone]);
+
   if (!visible) return null;
 
   return createPortal(
-    <div className="turn-recap-overlay">
+    <div className="turn-recap-overlay"
+      onPointerOverCapture={(e) => {
+        if (e.pointerType === "mouse") return;
+        const card = (e.target as Element).closest(".card-accordion li");
+        opensCard.current = !!card && !card.classList.contains("open");
+      }}
+      onClick={() => {
+        if (!opensCard.current) onDone();
+        opensCard.current = false;
+      }}>
       <div className={`turn-recap-panel${leaving ? " leaving" : ""}`}
         onPointerEnter={() => setHeld(true)}
         onPointerLeave={(e) => { looked.current = e.pointerType === "mouse"; setHeld(false); }}>
-        <button type="button" className="turn-recap-close" aria-label="Close recap" onClick={onDone}>×</button>
         <div className="turn-recap-title">Opponent's turn</div>
         <RecapBody recap={recap} />
       </div>

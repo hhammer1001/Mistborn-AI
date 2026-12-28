@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from "react";
-import type { ChronicleEntry } from "./MinistrySidebar";
+import type { ChronicleEntry } from "../hooks/useMatchHistory";
 import { CHARACTERS } from "../data/ministrySigils";
 
 // ─────────────────────────────────────────────────────────────

@@ -7,12 +7,13 @@ import {
   botLabel,
   type VictoryType,
 } from "../data/ministrySigils";
-import type { ChronicleEntry } from "./MinistrySidebar";
 import {
   LOG_FILTER_KEYS,
   type LogFilterKey,
 } from "../hooks/useMinistryPrefs";
-import { useMatchDecks } from "../hooks/useMatchHistory";
+import { useMatchDecks, type ChronicleEntry } from "../hooks/useMatchHistory";
+import { characterLabel, heroArt } from "../data/characterCards";
+import { toRoman } from "../data/roman";
 import { LogChartPanel, Sparkline, LOG_METRICS, type LogMetric } from "./LogCharts";
 
 // Cards worth calling out in the deck breakdown (the high-impact ones).
@@ -78,7 +79,8 @@ function fmtDate(ts: number): string {
 
 interface Props {
   entries: ChronicleEntry[];
-  onBack: () => void;
+  isAuthed: boolean;
+  onOpenAuth: () => void;
   onSelectMatch?: (matchId: string) => void;
   visibleFilters: LogFilterKey[];
   onChangeVisibleFilters: (keys: LogFilterKey[]) => void;
@@ -86,7 +88,8 @@ interface Props {
 
 export function MinistryLog({
   entries,
-  onBack,
+  isAuthed,
+  onOpenAuth,
   onSelectMatch,
   visibleFilters,
   onChangeVisibleFilters,
@@ -219,8 +222,8 @@ export function MinistryLog({
       <div className="mlog-hdr">
         <div className="titles">
           <span className="eyebrow">Steel Ministry</span>
-          <h1>Full Records</h1>
-          <span className="sub">· complete chronicle of filed matches ·</span>
+          <h1>Records</h1>
+          {entries.length > 0 && <span className="sub">{toRoman(entries.length)} filed</span>}
         </div>
         <div className="mlog-hdr-actions">
           <Seg
@@ -228,7 +231,6 @@ export function MinistryLog({
             options={[["table", "Table"], ["graphs", "Graphs"]]}
             onChange={(v) => setViewMode(v as "table" | "graphs")}
           />
-          <button className="mlog-back" onClick={onBack}>← Back to Menu</button>
         </div>
       </div>
 
@@ -281,6 +283,7 @@ export function MinistryLog({
               options={[{ value: "win", label: "Wins" }, { value: "loss", label: "Losses" }]}
               selected={sel.result}
               onChange={(v) => updateSel({ result: v })}
+              allLabel="Any result"
             />
           </div>
         )}
@@ -291,6 +294,7 @@ export function MinistryLog({
               options={[{ value: "bot", label: "Bot" }, { value: "mp", label: "Online" }]}
               selected={sel.mode}
               onChange={(v) => updateSel({ mode: v })}
+              allLabel="Any mode"
             />
           </div>
         )}
@@ -301,6 +305,7 @@ export function MinistryLog({
               options={[{ value: "me", label: "You" }, { value: "opp", label: "Opp" }]}
               selected={sel.first}
               onChange={(v) => updateSel({ first: v })}
+              allLabel="Either first"
             />
           </div>
         )}
@@ -344,6 +349,7 @@ export function MinistryLog({
               options={VICTORY_TYPES.map((v) => ({ value: v, label: v }))}
               selected={sel.vic}
               onChange={(v) => updateSel({ vic: v })}
+              allLabel="Any victory"
             />
           </div>
         )}
@@ -354,6 +360,7 @@ export function MinistryLog({
               options={CHARACTERS.map((c) => ({ value: c, label: c }))}
               selected={sel.char}
               onChange={(v) => updateSel({ char: v })}
+              allLabel="Any hero"
             />
           </div>
         )}
@@ -364,6 +371,7 @@ export function MinistryLog({
               options={CHARACTERS.map((c) => ({ value: c, label: c }))}
               selected={sel.oppChar}
               onChange={(v) => updateSel({ oppChar: v })}
+              allLabel="Any opponent"
             />
           </div>
         )}
@@ -420,7 +428,11 @@ export function MinistryLog({
             {sorted.length === 0 ? (
               <tr>
                 <td colSpan={10}>
-                  <div className="mlog-empty"><div className="flourish">· · ·</div>{deckNote ?? "No matches match these filters."}</div>
+                  <div className="mlog-empty"><div className="flourish">· · ·</div>{
+                    !isAuthed ? <>Your file is not yet open. Register with the Ministry to keep a permanent record of your matches.<br />
+                      <button className="mlog-open-review" onClick={onOpenAuth}>Open a File (Login)</button></>
+                    : entries.length === 0 ? "No matches on file. Play your first match to open your record."
+                    : deckNote ?? "No matches match these filters."}</div>
                 </td>
               </tr>
             ) : (
@@ -561,13 +573,17 @@ function LogRow({
 
   return (
     <>
-      <tr className={`row ${e.result}${expanded ? " expanded" : ""}`} onClick={onToggle}>
+      <tr className={`row ${e.result}${expanded ? " expanded" : ""}`} onClick={() => onOpen?.(e.id)}>
         <td className="center"><span className={`glyph ${e.result}`}>{e.result === "win" ? "✦" : "✧"}</span></td>
         <td>{fmtDate(e.createdAt)}</td>
         <td className="matchup">
-          <span className="you">You</span> <span className="char">({e.myChar})</span>
-          <span className="vs">vs</span>
-          {e.opp} <span className="char">({e.oppChar})</span>
+          <div className="matchup-cell">
+            <span className="faces" aria-hidden><img src={heroArt(e.myChar)} alt="" /><img src={heroArt(e.oppChar)} alt="" /></span>
+            <button type="button" className="matchup-open">
+              <span className="you">{characterLabel(e.myChar)}</span>
+              <span className="versus">vs {e.opp}, {characterLabel(e.oppChar)}</span>
+            </button>
+          </div>
         </td>
         <td>
           <span className={`mode-pill ${e.kind}`}>{modeLabel}</span>
@@ -580,7 +596,8 @@ function LogRow({
         <td className="center pair"><b>{e.myMission}</b><span className="slash">/</span><span className="lo">{e.oppMission}</span></td>
         <td className="num">
           <div className="cards-cell">
-            <span className="chev">▶</span>
+            <button type="button" className="chev-btn" aria-expanded={expanded} aria-label="Show both decks"
+              onClick={(ev) => { ev.stopPropagation(); onToggle(); }}><span className="chev">▶</span></button>
           </div>
         </td>
       </tr>

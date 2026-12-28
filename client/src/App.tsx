@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./App.css";
+import "./menu.css";
 import "./mobile.css";
 import { useGame } from "./hooks/useGame";
 import { useAuth } from "./hooks/useAuth";
@@ -8,8 +9,6 @@ import { useMultiplayerGame } from "./hooks/useMultiplayerGame";
 import { GameSession } from "./engine/session";
 import { db, id as instantId } from "./lib/instantdb";
 import { retryPendingMatchSaves } from "./lib/matchLog";
-import { CardGallery } from "./components/CardGallery";
-import { Lobby } from "./components/Lobby";
 import { MenuShell } from "./components/MenuShell";
 import { WaitingOverlay } from "./components/WaitingOverlay";
 import { Hand } from "./components/Hand";
@@ -29,7 +28,7 @@ import { DamagePhase } from "./components/DamagePhase";
 import { AdvantageBar } from "./components/AdvantageBar";
 import { useShowAdvantage } from "./hooks/useAdvantage";
 import { GameOverScreen } from "./components/GameOverScreen";
-import { PastMatchView, type ReplayParams } from "./components/PastMatchView";
+import type { ReplayParams } from "./components/PastMatchView";
 import { RankingPanel } from "./components/RankingPanel";
 import { LandsGame, Board as LandsBoard, type BoardGameApi as LandsBoardApi } from "./lands/components/LandsGame";
 import { LandsLobby } from "./lands/components/LandsLobby";
@@ -45,11 +44,8 @@ import { randomSeed } from "./engine/rng";
 
 type AppMode =
   | "menu"
-  | "gallery"
   | "bot_game"
-  | "lobby"
   | "mp_game"
-  | "past_match"
   | "lands"
   | "lands_lobby"
   | "lands_mp_game";
@@ -75,7 +71,6 @@ function resolveChar(c: string, expansion: boolean, avoid?: string): string {
 function App() {
   const [mode, setMode] = useState<AppMode>("menu");
   const [mpSessionId, setMpSessionId] = useState<string | null>(null);
-  const [pastMatchId, setPastMatchId] = useState<string | null>(null);
   /** When set, LandsGame skips its start screen and runs the configured match
    *  immediately. Used by the easter-egg "Play vs The Box / Cartographer" flow. */
   const [landsAutoStart, setLandsAutoStart] = useState<
@@ -103,22 +98,20 @@ function App() {
     return () => window.removeEventListener("online", retry);
   }, [auth.user?.id]);
 
-  // Waiting rooms live inside the menu shell (OnlineSetupView shows the code).
-  // Only promote to the dedicated Lobby view once a guest joins and we hit character select.
+  // Setting up an online match happens in the menu; go to the board when the
+  // room's game starts. Leaving a match keeps the room for a moment, so a
+  // session that was already played must not pull the player back in.
+  const playedSession = useRef<string | null>(null);
   useEffect(() => {
-    if (mode === "menu" && lobby.room?.status === "character_select") setMode("lobby");
-    else if (mode === "lobby" && (!lobby.room || lobby.room.status === "waiting")) setMode("menu");
-  }, [mode, lobby.room]);
-
-  // Transition lobby → mp_game when the room's game starts.
+    if (mpSessionId) playedSession.current = mpSessionId;
+  }, [mpSessionId]);
   useEffect(() => {
-    if (mode === "lobby" && lobby.room?.status === "in_game" && lobby.room.sessionId) {
-      if (mpSessionId !== lobby.room.sessionId) {
-        setMpSessionId(lobby.room.sessionId);
-        setMode("mp_game");
-      }
+    const sessionId = lobby.room?.status === "in_game" ? lobby.room.sessionId : null;
+    if (mode === "menu" && sessionId && sessionId !== playedSession.current) {
+      setMpSessionId(sessionId);
+      setMode("mp_game");
     }
-  }, [mode, lobby.room?.status, lobby.room?.sessionId, mpSessionId]);
+  }, [mode, lobby.room?.status, lobby.room?.sessionId]);
 
   // Lands lobby transitions:
   //   - Room dissolves (host left) → bounce back to menu.
@@ -332,11 +325,6 @@ function App() {
     }
   };
 
-  // ── Gallery ──
-  if (mode === "gallery") {
-    return <CardGallery onBack={() => setMode("menu")} />;
-  }
-
   // ── Lands lobby (PvP setup) ──
   if (mode === "lands_lobby") {
     return (
@@ -473,37 +461,6 @@ function App() {
     );
   }
 
-  // ── In-room lobby (waiting / character select) ──
-  if (mode === "lobby" && lobby.room) {
-    return (
-      <Lobby
-        room={lobby.room}
-        myRole={lobby.myRole as "host" | "guest" | null}
-        error={lobby.error}
-        isLoading={lobby.isLoading}
-        onCreateRoom={lobby.createRoom}
-        onJoinRoom={lobby.joinRoom}
-        onSelectCharacter={lobby.selectCharacter}
-        onReady={lobby.setReady}
-        onLeave={() => lobby.leaveRoom()}
-        onStartGame={handleStartMatchFromLobby}
-        onBack={() => setMode("menu")}
-        onSetFirstPlayer={lobby.setFirstPlayer}
-      />
-    );
-  }
-
-  if (mode === "past_match" && pastMatchId) {
-    return (
-      <PastMatchView
-        matchId={pastMatchId}
-        userId={auth.user?.id ?? null}
-        onBack={() => { setPastMatchId(null); setMode("menu"); }}
-        onReplay={(params) => { setPastMatchId(null); handleReplayMatch(params); }}
-      />
-    );
-  }
-
   // ── Menu shell (default) ──
   return (
     <MenuShell
@@ -517,8 +474,7 @@ function App() {
       ensureProfile={auth.ensureProfile}
       signOut={auth.signOut}
       onStartBot={startBot}
-      onViewCards={() => setMode("gallery")}
-      onSelectMatch={(id) => { setPastMatchId(id); setMode("past_match"); }}
+      onReplayMatch={handleReplayMatch}
       onViewLands={() => {
         setLandsAutoStart(null);
         setMode("lands");
@@ -532,11 +488,17 @@ function App() {
         setMode("lands");
       }}
       onPickLandsOnline={() => setMode("lands_lobby")}
-      room={lobby.room}
-      onCreateRoom={lobby.createRoom}
-      onJoinRoom={lobby.joinRoom}
-      onLeaveRoom={lobby.leaveRoom}
-      lobbyError={lobby.error}
+      online={{
+        room: lobby.room,
+        myRole: lobby.myRole,
+        error: lobby.error,
+        onCreateRoom: lobby.createRoom,
+        onJoinRoom: lobby.joinRoom,
+        onLeaveRoom: lobby.leaveRoom,
+        onSelectCharacter: lobby.selectCharacter,
+        onSetFirstPlayer: lobby.setFirstPlayer,
+        onStartOnline: handleStartMatchFromLobby,
+      }}
     />
   );
 }
@@ -615,7 +577,7 @@ function BotGameBoard({
         canUndo={canUndo}
       />
       <CardFlashOverlay queue={flashQueue} onDone={consumeFlash} />
-      <TurnRecap recap={recap} onDone={consumeRecap} waiting={flashQueue.length > 0} />
+      <TurnRecap recap={recap} onDone={consumeRecap} />
       <TurnBanner banner={banner} onDone={consumeBanner} />
     </>
   );
@@ -694,7 +656,7 @@ function MultiplayerGameBoard({
         <WaitingOverlay opponentName={opp.name} phase={gameState.phase} />
       )}
       <CardFlashOverlay queue={flashQueue} onDone={consumeFlash} />
-      <TurnRecap recap={recap} onDone={consumeRecap} waiting={flashQueue.length > 0} />
+      <TurnRecap recap={recap} onDone={consumeRecap} />
       <TurnBanner banner={banner} onDone={consumeBanner} />
     </>
   );

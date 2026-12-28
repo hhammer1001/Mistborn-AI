@@ -1,8 +1,29 @@
 import { useMemo, useRef } from "react";
 import { db } from "../lib/instantdb";
-import type { ChronicleEntry } from "../components/MinistrySidebar";
 import type { BotType, VictoryType } from "../data/ministrySigils";
 import { startingHealthForSeat } from "../engine/player";
+
+export interface ChronicleEntry {
+  id: string;
+  date: string;
+  /** Raw match timestamp — used by the full Ministry Log for sorting. */
+  createdAt: number;
+  opp: string;
+  kind: "mp" | "bot";
+  botType?: BotType;
+  result: "win" | "loss";
+  victory: VictoryType;
+  turn: number;
+  firstPlayer: "me" | "opp";
+  myChar: string;
+  oppChar: string;
+  myLife: number;
+  oppLife: number;
+  myMission: number;
+  oppMission: number;
+  /** Your seat, for picking your deck out of useMatchDecks. */
+  mySeat: 0 | 1;
+}
 
 interface MatchRow {
   id: string;

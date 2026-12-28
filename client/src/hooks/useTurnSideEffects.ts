@@ -1,5 +1,5 @@
 /**
- * Shared turn-driven UI side effects: card-flash queue, opponent turn recap,
+ * Shared turn-driven UI side effects: block flashes, opponent turn recap,
  * and the "your turn / opponent's turn" banner state machine.
  *
  * Unified for SP and MP, with different triggers:
@@ -10,7 +10,8 @@
  *     turn-start state on `my → opp` transition and compute the recap
  *     cumulatively on `opp → my` transition.
  *
- * In both modes, flashes are queued on every botLog growth. The "your turn"
+ * A card flashes only when the opponent blocks a move of yours with it; what
+ * they do on their own turn is left to the recap. The "your turn"
  * banner fires only when it's actually my turn AND the flash queue + recap
  * have both drained.
  *
@@ -64,6 +65,7 @@ const BUY_ACTION_TYPES = new Set([
 const REACTIVE_BOT_ACTION_TYPES = new Set([
   "sense_block", "cloud_block", "cloud_ally_block", "opponent_kill",
 ]);
+const FLASHED_BLOCKS = new Set(["sense_block", "cloud_ally_block"]);
 const hasRealBotTurnEntry = (entries: BotLogEntry[]): boolean =>
   entries.some((e) => e.actionType !== undefined && !REACTIVE_BOT_ACTION_TYPES.has(e.actionType));
 
@@ -195,6 +197,8 @@ export function useTurnSideEffects(opts: UseTurnSideEffectsOpts) {
   // Turn-start snapshot (for MP): state at the moment opp's turn started.
   const turnStartStateRef = useRef<GameState | null>(null);
   const turnStartBotLogLenRef = useRef(0);
+  // The opponent's turn is on hold while I answer something they played.
+  const oppPausedRef = useRef(false);
 
   const consumeFlash = useCallback(() => setFlashQueue((q) => q.slice(1)), []);
   const consumeRecap = useCallback(() => setRecap(null), []);
@@ -212,6 +216,7 @@ export function useTurnSideEffects(opts: UseTurnSideEffectsOpts) {
     seenBotLogLenRef.current = 0;
     turnStartStateRef.current = null;
     turnStartBotLogLenRef.current = 0;
+    oppPausedRef.current = false;
     setFlashQueue([]);
     setRecap(null);
     setBanner(null);
@@ -254,6 +259,7 @@ export function useTurnSideEffects(opts: UseTurnSideEffectsOpts) {
       seenBotLogLenRef.current = 0;
       turnStartStateRef.current = null;
       turnStartBotLogLenRef.current = 0;
+      oppPausedRef.current = false;
       expectYourBannerRef.current = false;
       setFlashQueue([]);
       setRecap(null);
@@ -267,26 +273,34 @@ export function useTurnSideEffects(opts: UseTurnSideEffectsOpts) {
     const prevIsMyTurn = prevIsMyTurnRef.current;
     const seenLen = seenBotLogLenRef.current;
 
-    // 1. Flash queue: always append newly-observed bot-log entries (filtered).
-    if (botLog.length > seenLen) {
-      const newEntries = botLog.slice(seenLen).filter(
-        (e) => e.card && e.actionType !== "refresh_metal" && e.actionType !== "burn_card",
-      );
-      if (newEntries.length) setFlashQueue((q) => [...q, ...newEntries]);
+    // 1. Flash the card the opponent just blocked with, unless their whole turn
+    //    came in with it: the recap is about to show.
+    const unseen = botLog.slice(seenLen);
+    if (!hasRealBotTurnEntry(unseen)) {
+      const blocks = unseen.filter((e) => e.card && FLASHED_BLOCKS.has(e.actionType ?? ""));
+      if (blocks.length) setFlashQueue((q) => [...q, ...blocks]);
     }
 
     // 2. Turn transitions.
     // sense_defense / cloud_defense flip activePlayer to the defender mid-opp-turn
     // for a defensive prompt, then flip back. Those flips look like turn boundaries
     // but aren't — treating them as such splits a single opp turn's recap in two.
+    // The same goes for a question their card asks me ("flare or discard"), as
+    // opposed to a prompt from my own action.
+    const wasPaused = oppPausedRef.current;
+    const askedOnOppTurn = gameState.phase === "awaiting_prompt" && isMyTurn
+      && (wasPaused || prevIsMyTurn === false || hasRealBotTurnEntry(unseen));
+    oppPausedRef.current = askedOnOppTurn;
     const enteringDefenseInterrupt =
       gameState.phase === "sense_defense"
       || gameState.phase === "cloud_defense"
-      || gameState.phase === "ally_defense";
+      || gameState.phase === "ally_defense"
+      || askedOnOppTurn;
     const resumingFromDefenseInterrupt =
       prev?.phase === "sense_defense"
       || prev?.phase === "cloud_defense"
-      || prev?.phase === "ally_defense";
+      || prev?.phase === "ally_defense"
+      || wasPaused;
 
     // MP: my → opp — snapshot turn-start state and fire opponent banner.
     // Skip when resuming from a defense interrupt: the existing baseline (set at
@@ -347,6 +361,7 @@ export function useTurnSideEffects(opts: UseTurnSideEffectsOpts) {
         if (turnEntries.length) {
           const r = computeRecap(baselineState, gameState, turnEntries, me, opp);
           if (r) {
+            setFlashQueue([]);
             setRecap(r);
             const lastEntry = turnEntries[turnEntries.length - 1];
             const oppName = gameState.players[opp]?.name ?? "Opponent";

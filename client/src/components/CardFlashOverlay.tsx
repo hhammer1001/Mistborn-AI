@@ -10,26 +10,7 @@ interface Props {
 
 const FLASH_DURATION = 1100;
 
-function labelFor(actionType?: string): string[] {
-  switch (actionType) {
-    case "buy":
-    case "buy_eliminate":
-    case "buy_with_boxings":
-    case "buy_elim_boxings":
-      return ["BOUGHT"];
-    case "burn_card":
-      return ["BURNED"];
-    case "refresh_metal":
-      return ["REFRESHED"];
-    case "sense_block":
-      return ["SENSED"];
-    case "cloud_block":
-      return ["CLOUDED"];
-    default:
-      return ["PLAYED"];
-  }
-}
-
+/** Shows the card an opponent just blocked your move with. */
 export function CardFlashOverlay({ queue, onDone }: Props) {
   const timerRef = useRef<number | null>(null);
   const current = queue[0];
@@ -48,14 +29,14 @@ export function CardFlashOverlay({ queue, onDone }: Props) {
 
   if (!current || !current.card) return null;
 
-  const words = labelFor(current.actionType);
+  const word = current.actionType === "sense_block" ? "SENSED" : "CLOUDED";
 
   return createPortal(
     <div className="card-flash-overlay">
       <div className="card-flash-inner" key={`${current.turn}-${current.card.id}`}>
         <Card card={current.card} baseWidth={290} noTypeBorder />
         <div className="card-flash-label">
-          {words.map((w) => <div key={w} className="card-flash-word">{w}</div>)}
+          <div className="card-flash-word">{word}</div>
         </div>
       </div>
     </div>,

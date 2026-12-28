@@ -341,12 +341,11 @@ function ImageCard({ card, width }: { card: Single; width: number }) {
 
 // ── Main gallery component ─────────────────────────────────────────────────
 
-export function CardGallery({ onBack }: { onBack: () => void }) {
+export function CardGallery() {
   const scale = useUIScale();
   return (
     <div className="card-gallery">
       <div className="gallery-header">
-        <button className="gallery-back-btn" onClick={onBack}>← Back to Menu</button>
         <h1>Card Gallery</h1>
       </div>
 

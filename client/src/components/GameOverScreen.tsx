@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { GameState, PlayerData } from "../types/game";
 import type { LogEntry } from "../hooks/useGame";
 import { ActivityLog } from "./ActivityLog";
 import { PostgameDetailPopup } from "./PostgameDetailPopup";
 import { GameReview } from "./GameReview";
+import { heroArt } from "../data/characterCards";
 import type { ReviewSource } from "../hooks/useGameReview";
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   onReplayOpposite?: () => void;
   /** Everything needed to rebuild the match; enables the game review. */
   reviewSource?: ReviewSource | null;
+  /** More buttons for the action row. */
+  extraActions?: ReactNode;
 }
 
 const VICTORY_LABEL: Record<string, string> = {
@@ -28,7 +31,7 @@ const VICTORY_LABEL: Record<string, string> = {
   F: "by Forfeit",
 };
 
-export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, onBack, onReplayOpposite, reviewSource }: Props) {
+export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, onBack, onReplayOpposite, reviewSource, extraActions }: Props) {
   const [showDetails, setShowDetails] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const outcome = youWon ? "Victorious" : "Defeated";
@@ -39,6 +42,7 @@ export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, on
 
   return (
     <div className={`gg-scene gg-${tone}`}>
+      <img className="gg-hero" src={heroArt(you.character)} alt="" />
       <div className="gg-ash" aria-hidden>
         {Array.from({ length: 40 }).map((_, i) => (
           <span key={i} style={{ left: `${(i * 2.5 + (i % 7) * 3) % 100}%`, animationDelay: `${(i % 11) * 0.6}s`, animationDuration: `${10 + (i % 6) * 3}s` }} />
@@ -91,6 +95,7 @@ export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, on
             Replay as {opp.name}
           </button>
         )}
+        {extraActions}
         <button className="gg-btn gg-btn-primary" onClick={onBack}>{backLabel}</button>
       </footer>
 

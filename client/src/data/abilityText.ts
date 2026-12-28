@@ -147,7 +147,7 @@ function discardDrawText(amount: string): string {
 }
 
 /** Top-level parser for an effect+amount pair, returns human text */
-function describeEffect(effect: string, amount: string): string {
+export function describeEffect(effect: string, amount: string): string {
   // Handle single-token special effects
   if (SPECIAL_TEXT[effect]) return SPECIAL_TEXT[effect];
   if (effect === "seek") return seekText(amount);

@@ -11,6 +11,7 @@ const ICON_MAP: Record<string, { src: string; label: string }> = {
   D:  { src: "swords",    label: "Damage" },
   M:  { src: "coin",      label: "Money" },
   H:  { src: "heal",      label: "Heal" },
+  Mi: { src: "mission",   label: "Mission" },
   C:  { src: "draw_1",    label: "Draw" },
   E:  { src: "eliminate",  label: "Eliminate" },
   A:  { src: "atium",     label: "Atium" },
@@ -37,9 +38,10 @@ const MISSION_ABILITIES = new Set([...PERMANENT_PERKS, "homeland"]);
 
 /** Icons that have pre-baked number variants (e.g. swords_1.png, coin_2.png) */
 const NUMBERED_VARIANTS: Record<string, number[]> = {
-  swords:    [1, 2, 3],
+  swords:    [1, 2, 3, 6],
   coin:      [1, 2, 3],
-  heal:      [2, 4, 6],
+  heal:      [1, 2, 4, 6],
+  mission:   [1],
   eliminate: [1, 2],
 };
 
@@ -48,6 +50,7 @@ const DEFAULT_FILE: Record<string, string> = {
   swords:    "swords_1",
   coin:      "coin_1",
   heal:      "heal_2",
+  mission:   "mission_1",
   eliminate: "eliminate_1",
 };
 

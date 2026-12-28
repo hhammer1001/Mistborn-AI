@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { MINISTRY_METALS } from "../data/ministrySigils";
 
 interface Props {
   open: boolean;
-  anchorSelector: string;
   sigil: string;
   flared: boolean;
   onSelect: (key: string) => void;
@@ -11,27 +10,14 @@ interface Props {
   onClose: () => void;
 }
 
-export function MetalSigilPicker({ open, anchorSelector, sigil, flared, onSelect, onToggleFlared, onClose }: Props) {
+export function MetalSigilPicker({ open, sigil, flared, onSelect, onToggleFlared, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [topPx, setTopPx] = useState<number>(140);
-
-  // Anchor the popover to the right of the medallion.
-  useEffect(() => {
-    if (!open) return;
-    const anchor = document.querySelector(anchorSelector);
-    if (anchor instanceof HTMLElement) {
-      const rect = anchor.getBoundingClientRect();
-      setTopPx(Math.max(24, rect.top + rect.height / 2 - 110));
-    }
-  }, [open, anchorSelector]);
 
   // Close on outside click / escape.
   useEffect(() => {
     if (!open) return;
     const onDocClick = (ev: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(ev.target as Node)) {
-        const anchor = document.querySelector(anchorSelector);
-        if (anchor && anchor.contains(ev.target as Node)) return;
         onClose();
       }
     };
@@ -46,13 +32,12 @@ export function MetalSigilPicker({ open, anchorSelector, sigil, flared, onSelect
       document.removeEventListener("click", onDocClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, anchorSelector, onClose]);
+  }, [open, onClose]);
 
   return (
     <div
       ref={rootRef}
       className={`ms-metal-picker${open ? " open" : ""}`}
-      style={{ top: topPx }}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="ms-metal-picker-head">Choose your sigil</div>
