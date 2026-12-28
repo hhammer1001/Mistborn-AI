@@ -1,0 +1,21 @@
+client/src/App.css
+  s_f348860763024f::t_7fba7ca231a305 6788-6794,6798,6800
+client/src/components/GameReview.tsx
+  s_f348860763024f::t_7fba7ca231a305 1,13-17,42-43,46,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e910934059f54c404169b3a1d7fed243d8f28269",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "unknown"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
