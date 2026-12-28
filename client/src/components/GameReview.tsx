@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameReview, type ReviewedTurn, type ReviewSource } from "../hooks/useGameReview";
 import { compareMoves, type ComparedMove } from "../engine/gameReview";
 import { LineChart, type ChartMarker } from "./LogCharts";
@@ -10,6 +10,11 @@ const points = (gap: number) => `${gap > 0 ? "+" : "−"}${Math.abs(Math.round(g
 export function GameReview({ source, onClose }: { source: ReviewSource; onClose: () => void }) {
   const { status, progress, turns } = useGameReview(source);
   const [picked, setPicked] = useState<number | null>(null);
+  // A native modal draws above the whole page, whatever layer its parent is in.
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+  }, []);
   const won = source.match.winnerIndex === source.seat;
 
   const { series, markers, turnAt } = useMemo(() => {
@@ -34,10 +39,11 @@ export function GameReview({ source, onClose }: { source: ReviewSource; onClose:
   const pickedTurn = picked ?? turns.findIndex((t) => t === [...key].sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap))[0]);
 
   return (
-    <div className="gr-overlay" role="dialog" aria-modal="true" aria-label="Game review">
+    <dialog ref={dialogRef} className="gr-overlay" aria-labelledby="gr-title" onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="gr-panel">
         <header className="gr-head">
-          <h2>Game review</h2>
+          <h2 id="gr-title">Game review</h2>
           <button className="gg-btn gg-btn-ghost" onClick={onClose}>Close</button>
         </header>
 
@@ -79,7 +85,7 @@ export function GameReview({ source, onClose }: { source: ReviewSource; onClose:
           </>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
 
