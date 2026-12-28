@@ -118,10 +118,7 @@ function installPromptHeuristics(p: Player) {
     return riotable[pickHighestValue(riotable)];
   };
   p.refreshIn = function (this: Player): number {
-    for (let i = 0; i < this.metalTokens.length; i++) {
-      if (this.metalTokens[i] === 2 || this.metalTokens[i] === 4) return i;
-    }
-    return 0;
+    return this.refreshableMetals()[0] ?? 0;
   };
   p.pushIn = function (this: Player): number {
     if (this.game.market.hand.length === 0) return -1;

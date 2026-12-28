@@ -73,11 +73,12 @@ const hasRealBotTurnEntry = (entries: BotLogEntry[]): boolean =>
  *  for metal or discarding it to refresh isn't playing it. */
 const RECAP_VERB: Record<string, RecapCard["did"][number]> = {
   use_metal: "played", play_item: "played", ally_ability_1: "used", ally_ability_2: "used",
-  buy_eliminate: "bought", buy_elim_boxings: "bought",
+  buy: "bought", buy_with_boxings: "bought", buy_eliminate: "bought", buy_elim_boxings: "bought",
 };
 
-/** Cards played and eliminated in a turn, one per card, in order. Allies that
- *  arrived come first: they enter play as the turn starts, without a log entry. */
+/** Cards played, bought and eliminated in a turn, one per card, in order, with
+ *  the bought ones after the rest. Allies that arrived come first: they enter
+ *  play as the turn starts, without a log entry. */
 function recapCards(prevAllies: CardData[], nextAllies: CardData[], entries: BotLogEntry[]): RecapCard[] {
   const byId = new Map<number, RecapCard>();
   const add = (card: CardData, verb: RecapCard["did"][number]) => {
@@ -92,7 +93,9 @@ function recapCards(prevAllies: CardData[], nextAllies: CardData[], entries: Bot
     if (verb && e.card) add(e.card, verb);
     for (const c of e.eliminatedCards ?? []) add(c, "eliminated");
   }
-  return [...byId.values()];
+  const all = [...byId.values()];
+  const bought = (c: RecapCard) => c.did[0] === "bought";
+  return [...all.filter((c) => !bought(c)), ...all.filter(bought)];
 }
 
 /** Exported so callers (e.g., useGame bot-first) can compute recaps from a

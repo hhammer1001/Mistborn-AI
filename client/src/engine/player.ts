@@ -743,16 +743,24 @@ export class Player {
     this.resolve(ops[2 * choice], ops[2 * choice + 1]);
   }
 
+  /** Metals a refresh can pick: flared ones. Atium is left out: its slot
+   *  counts the atium burned this turn, so two of them would read as flared. */
+  refreshableMetals(): number[] {
+    const out: number[] = [];
+    for (let m = 0; m < 8; m++) if (this.metalTokens[m] === 2 || this.metalTokens[m] === 4) out.push(m);
+    return out;
+  }
+
   refresh(amount: number) {
     // R rewards can refresh more than one metal. In particular, the first
     // player to reach the top of Skaa Caverns receives R × 8 (all eight
     // non-atium metals), so each refresh must consume one unit of the reward.
     // Prompt label "k of N": only as many picks as there are flared metals.
-    const total = Math.min(amount, this.metalTokens.filter((v) => v === 2 || v === 4).length);
+    const total = Math.min(amount, this.refreshableMetals().length);
     for (let i = 0; i < amount; i++) {
       const choice = this.refreshIn(i + 1, total);
-      if (this.metalTokens[choice] === 2) this.metalTokens[choice] = 0;
-      if (this.metalTokens[choice] === 4) this.metalTokens[choice] = 3;
+      if (!this.refreshableMetals().includes(choice)) continue;
+      this.metalTokens[choice] = this.metalTokens[choice] === 4 ? 3 : 0;
     }
   }
 
@@ -1344,8 +1352,7 @@ export class Player {
   }
 
   refreshForce() {
-    const spent = this.metalTokens.slice(0, 8)
-      .map((v, i) => ({ v, i })).filter(({ v }) => v === 2 || v === 4).map(({ i }) => i);
+    const spent = this.refreshableMetals();
     if (spent.length === 0) return;
     let m = spent.length === 1 ? spent[0] : this.refreshIn();
     if (!spent.includes(m)) m = spent[0];

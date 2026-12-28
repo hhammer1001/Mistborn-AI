@@ -57,7 +57,7 @@ export function TurnRecap({ recap, onDone }: Props) {
     <div className="turn-recap-overlay"
       onPointerOverCapture={(e) => {
         if (e.pointerType === "mouse") return;
-        const card = (e.target as Element).closest(".card-accordion li");
+        const card = (e.target as Element).closest(".card-accordion li, .recap-card-name");
         opensCard.current = !!card && !card.classList.contains("open");
       }}
       onClick={() => {

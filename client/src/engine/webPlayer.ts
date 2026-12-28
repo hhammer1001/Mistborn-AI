@@ -230,13 +230,11 @@ export class WebPlayer extends Player {
     const resp = this._getQueueResponse("refresh");
     if (resp !== undefined) return Number(resp);
 
-    const flared = this.metalTokens
-      .map((val, i) => ({ i, val }))
-      .filter(({ val }) => val === 2 || val === 4);
-    if (flared.length <= 1) return flared[0]?.i ?? 0;
+    const flared = this.refreshableMetals();
+    if (flared.length <= 1) return flared[0] ?? 0;
 
     throw new PromptNeeded("refresh",
-      flared.map(({ i }) => ({ index: i, metal: this.game.metalCodes[i] })),
+      flared.map((i) => ({ index: i, metal: this.game.metalCodes[i] })),
       total > 1 ? `Choose a metal to refresh (${step} of ${total})` : "Choose a metal to refresh");
   }
 

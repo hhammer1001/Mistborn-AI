@@ -734,22 +734,17 @@ export class SquashBot extends Player {
     let bestIdx = 0;
     let bestVal = -Infinity;
 
-    for (let i = 0; i < this.metalTokens.length; i++) {
-      if (this.metalTokens[i] === 2 || this.metalTokens[i] === 4) {
-        const val = metalUnlockValue(i, this, snap);
-        if (val > bestVal) {
-          bestVal = val;
-          bestIdx = i;
-        }
+    for (const i of this.refreshableMetals()) {
+      const val = metalUnlockValue(i, this, snap);
+      if (val > bestVal) {
+        bestVal = val;
+        bestIdx = i;
       }
     }
 
     // Fallback: pick any refreshable, else random
     if (bestVal <= 0) {
-      for (let i = 0; i < this.metalTokens.length; i++) {
-        if (this.metalTokens[i] === 2 || this.metalTokens[i] === 4) return i;
-      }
-      return this.rng.nextInt(8);
+      return this.refreshableMetals()[0] ?? this.rng.nextInt(8);
     }
 
     return bestIdx;

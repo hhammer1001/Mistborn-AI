@@ -404,10 +404,7 @@ export class SynergyBotPrime extends Player {
   }
 
   override refreshIn(): number {
-    for (let i = 0; i < this.metalTokens.length; i++) {
-      if (this.metalTokens[i] === 2 || this.metalTokens[i] === 4) return i;
-    }
-    return this.rng.nextInt(8);
+    return this.refreshableMetals()[0] ?? this.rng.nextInt(8);
   }
 
   override pushIn(): number {

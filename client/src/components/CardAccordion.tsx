@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { RecapCard } from "../hooks/useTurnSideEffects";
 import { getCardSprite } from "../data/cardSprites";
 import { useUIScale } from "../hooks/useUIScale";
@@ -18,9 +17,12 @@ const describe = (did: RecapCard["did"]) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-/** A row of cards squeezed into slices, with the pointed-at one shown whole. */
-export function CardAccordion({ cards }: { cards: RecapCard[] }) {
-  const [active, setActive] = useState(0);
+/** A row of cards squeezed into slices, with the active one shown whole. */
+export function CardAccordion({ cards, active, onActive }: {
+  cards: RecapCard[];
+  active: number;
+  onActive: (index: number) => void;
+}) {
   const scale = useUIScale();
   const widths = cards.map(({ card }) => (getCardSprite(card.name)?.rotated ? SIDEWAYS_W : UPRIGHT_W));
   const all = widths.reduce((sum, w) => sum + w * scale + GAP, -GAP);
@@ -36,18 +38,18 @@ export function CardAccordion({ cards }: { cards: RecapCard[] }) {
           return (
             <li
               key={card.id}
-              className={`${open ? "open" : ""}${did.includes("eliminated") ? " eliminated" : ""}`}
+              className={`${open ? "open" : ""}${did.includes("eliminated") ? " eliminated" : ""}${did[0] === "bought" ? " bought" : ""}`}
               style={{ flex: open ? `0 0 ${full}px` : "1 1 0", maxWidth: full }}
               tabIndex={0}
               aria-label={`${card.name}: ${describe(did)}`}
-              onPointerEnter={() => setActive(i)}
-              onFocus={() => setActive(i)}
+              onPointerEnter={() => onActive(i)}
+              onFocus={() => onActive(i)}
             >
               <div className="card-accordion-card">
                 {/* As printed: how it was spent this turn is in the caption. */}
                 <Card card={{ ...card, burned: false, metalUsed: 0 }} baseWidth={widths[i]} noTypeBorder />
               </div>
-              {!open && width < all && <span className="card-accordion-name">{card.name}</span>}
+              {did[0] === "bought" && <span className="card-accordion-bought" aria-hidden="true">Bought</span>}
               {did.includes("eliminated") && <span className="card-accordion-x" aria-hidden="true">✕</span>}
             </li>
           );

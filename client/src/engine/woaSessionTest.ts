@@ -166,6 +166,38 @@ const respond = (s: GameSession, p: Prompt, v: number) => s.respondToPrompt(0, p
   check("two metals refreshed", !r.prompt && me(s).metalTokens.filter((v) => v === 2).length === 1);
 }
 
+// Two atium burned this turn: the atium slot counts them, and must not be
+// offered (or taken) as a flared metal.
+{
+  const s = newSession();
+  const m = new Mission("Skaa Caverns", s.game, MISSION_TIERS["Skaa Caverns"]);
+  s.game.missions[0] = m;
+  m.playerRanks[0] = 4;
+  me(s).curMission = 1;
+  me(s).metalTokens[3] = 2; me(s).metalTokens[4] = 2; me(s).metalTokens[8] = 2;
+  const a = state(s).availableActions.find((x) => x.type === "advance_mission")!;
+  let r = s.playAction(0, a.index) as unknown as State;
+  const offered = r.prompt?.options.map((o) => o.index).join();
+  check("atium isn't offered as a metal to refresh", offered === "3,4", offered);
+  while (r.prompt?.type === "refresh") r = respond(s, r.prompt, r.prompt.options[0].index);
+  check("refreshing leaves the atium count alone",
+    me(s).metalTokens[8] === 2 && me(s).metalTokens[3] === 0 && me(s).metalTokens[4] === 0, me(s).metalTokens.join());
+}
+
+// The bots pick their own refresh; same rule.
+for (const kind of ["bot_twonky", "bot_squash", "bot_squashV2", "bot_zoom", "bot_hulk", "bot_anvil", "bot_synergy", "bot_random"] as const) {
+  const s = new GameSession({
+    players: [{ kind: "human", name: "Me", character: "Kelsier" }, { kind, name: "Bot", character: "Vin" }],
+    firstPlayer: 0, seed: 7, woa: true,
+  });
+  const bot = s.players[1];
+  bot.metalTokens[8] = 2;
+  bot.refresh(1);
+  bot.metalTokens[5] = 2;
+  bot.refresh(2);
+  check(`${kind}: refresh leaves burned atium alone`, bot.metalTokens[8] === 2 && bot.metalTokens[5] === 0, bot.metalTokens.join());
+}
+
 // Multi-pick: Canton's "up to 2" answered with both cards at once
 {
   const s = newSession();
