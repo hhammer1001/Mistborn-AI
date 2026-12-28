@@ -124,6 +124,9 @@ export interface BotLogEntry {
   cards?: CardData[];
   /** Cards whose top ability ran inside this action (seek, Atium Duel). */
   resolvedCards?: CardData[];
+  /** The acting player's own cards this action eliminated (including a card
+   *  bought to eliminate). */
+  eliminatedCards?: CardData[];
   actionType?: string;
   metalIndex?: number;
   /** For reactive defender entries (sense_block / opponent_kill / etc.)

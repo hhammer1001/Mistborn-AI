@@ -6,6 +6,8 @@ import { createCard, resetCardIds, Action, Ally, Item } from "./card";
 import { Twonky } from "./bot";
 import type { Player } from "./player";
 import { WOA_DECK } from "./data/woaDeck";
+import { MARKET_DECK } from "./data/marketDeck";
+import { restoreGame, snapshotGame } from "./gameSnapshot";
 import type { GameActionInternal } from "./types";
 
 let fails = 0;
@@ -266,7 +268,8 @@ const useMetal = (c: Action) => (a: GameActionInternal) => a.type === "use_metal
   const fresh = createCard(WOA_DECK.find((d) => d.name === "King")!) as Ally;
   const used = createCard(WOA_DECK.find((d) => d.name === "Koloss")!) as Ally;
   me.allies.push(fresh, used);
-  used.available1 = false;
+  me.metalBurned[used.metal] = 1;
+  act(me, (a) => a.type === "ally_ability_1" && a.card === used);
   const opts = me.discardOptions();
   check("fresh unused ally is a discard option; old / used allies aren't",
     opts.includes(fresh) && !opts.includes(oldAlly) && !opts.includes(used));
@@ -274,6 +277,97 @@ const useMetal = (c: Action) => (a: GameActionInternal) => a.type === "use_metal
   check("discarding it leaves play into the discard pile", !me.allies.includes(fresh) && me.deck.discard.includes(fresh));
   act(me, (a) => a.type === "end_actions");
   check("end of turn records allies in play", me.woa.alliesAtLastTurnEnd.includes(used.id));
+}
+
+// An ally whose ability anything used this turn can't be discarded from play
+{
+  const ally = (p: Player, name: string) => {
+    const c = createCard([...WOA_DECK, ...MARKET_DECK].find((d) => d.name === name)!) as Ally;
+    p.allies.push(c);
+    return c;
+  };
+  {
+    const { me } = setup();
+    const target = ally(me, "Koloss"), other = ally(me, "Hostage");
+    me.pickCardIn = (_kind, cards) => cards.indexOf(target);
+    me.resolve("useAnyAlly", "0");
+    check("Incite Anarchy target can't be discarded", !me.discardOptions().includes(target) && me.discardOptions().includes(other));
+    const snap = snapshotGame(me.game);
+    me.woa.usedAllyIds = [];
+    restoreGame(me.game, snap);
+    check("...and undo/restore keeps that", !me.discardOptions().includes(target));
+    me.removeAllyFromPlay(target);
+    me.allies.push(target);
+    check("an ally that left play and came back is unused", me.discardOptions().includes(target));
+  }
+  {
+    const { me } = setup();
+    const target = ally(me, "Koloss"), other = ally(me, "Hostage");
+    me.riotIn = () => target;
+    me.resolve("riot", "1");
+    check("Rioted ally can't be discarded", !me.discardOptions().includes(target) && me.discardOptions().includes(other));
+  }
+  {
+    const { me } = setup();
+    const seeker = ally(me, "Seeker");
+    me.metalBurned[seeker.metal] = 1;
+    let during: boolean | null = null;
+    me.seekIn = () => { during = me.discardOptions().includes(seeker); return [-1, -1]; };
+    act(me, (a) => a.type === "ally_ability_1" && a.card === seeker);
+    check("an ally can't be discarded by its own ability", during === false, String(during));
+  }
+  {
+    const { me, opp } = setup();
+    const target = ally(opp, "Koloss"), mine = ally(me, "Hostage");
+    me.pickCardIn = (_kind, cards) => cards.indexOf(target);
+    me.resolve("useAnyAlly", "0");
+    check("using an opponent's ally leaves mine discardable", me.discardOptions().includes(mine));
+  }
+  // Ongoing effects count as use once they trigger
+  {
+    const { me } = setup();
+    const koloss = ally(me, "Koloss");
+    me.flareToken(1);
+    check("Koloss stays discardable when another metal is flared", me.discardOptions().includes(koloss));
+    me.flareToken(0);
+    check("Koloss that drew on a Pewter flare can't be discarded", !me.discardOptions().includes(koloss));
+  }
+  {
+    const { me } = setup();
+    const old = ally(me, "Koloss");
+    me.woa.alliesAtLastTurnEnd = [old.id];
+    const fresh = ally(me, "Koloss");
+    me.flareToken(0);
+    check("with two Koloss, the older one takes the trigger", me.discardOptions().includes(fresh));
+  }
+  {
+    const { me } = setup();
+    const guard = ally(me, "Bodyguard");
+    me.curMoney = 4;
+    act(me, (a) => a.type === "buy_boxing");
+    const early = me.discardOptions().includes(guard);
+    act(me, (a) => a.type === "buy_boxing");
+    check("Bodyguard can't be discarded once it pays", early && !me.discardOptions().includes(guard));
+  }
+  {
+    const { me } = setup();
+    const disciple = ally(me, "Disciple");
+    me.metalPickIn = () => -1;
+    me.flareToken(1);
+    const early = me.discardOptions().includes(disciple);
+    me.metalPickIn = () => 4;
+    me.flareToken(2);
+    check("Disciple can't be discarded once it converts a flare", early && !me.discardOptions().includes(disciple));
+  }
+  {
+    const { me } = setup();
+    const noble = ally(me, "Noble");
+    noble.play(me);
+    act(me, (a) => a.type === "burn_metal" && a.metalIndex === 1);
+    const early = me.discardOptions().includes(noble);
+    act(me, (a) => a.type === "burn_metal" && a.metalIndex === 2);
+    check("Noble can't be discarded once its extra burn is spent", early && !me.discardOptions().includes(noble));
+  }
 }
 
 // Seek can pick a metal-less Item (its effect is its top ability)

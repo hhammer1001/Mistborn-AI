@@ -607,6 +607,8 @@ export class Player {
     if (ally.name === "Smoker") this.smoking = false;
     const idx = this.allies.indexOf(ally);
     if (idx !== -1) this.allies.splice(idx, 1);
+    // Should it come back this turn, it comes back unused.
+    this.woa.usedAllyIds = this.woa.usedAllyIds.filter((id) => id !== ally.id);
   }
 
   /** Cards in hand that could protect the given ally from being killed.
@@ -668,15 +670,34 @@ export class Player {
     return choices;
   }
 
-  /** Allies that came into play this turn and haven't used any ability
-   *  (directly or via Riot). Physically they'd still be in hand, so discard
-   *  effects may take them. */
+  /** Call before an in-play ally's ability resolves, whatever triggered it,
+   *  so not even that ability can discard the ally. */
+  private _markAllyUsed(ally: Ally) {
+    this.woa.usedAllyIds.push(ally.id);
+  }
+
+  /** An ongoing effect of the named ally just triggered on this player's turn:
+   *  that ally is used. With several copies, one that can't be discarded
+   *  anyway takes the credit. */
+  private _markOngoingUsed(name: string) {
+    const fresh = this.freshUnusedAllies();
+    const copies = this.allies.filter((a) => a.name === name);
+    if (copies.length > 0 && copies.every((a) => fresh.includes(a))) this._markAllyUsed(copies[0]);
+  }
+
+  /** Burn slots taken this turn: burned metal tokens plus atium. */
+  burnSlotsUsed(): number {
+    return this.metalTokens.slice(0, -1).filter((v) => v === 1).length + this.metalTokens[8];
+  }
+
+  /** Allies that came into play this turn and that nothing has used: no
+   *  ability, no ongoing trigger. Physically they'd still be in hand, so
+   *  discard effects may take them. */
   freshUnusedAllies(): Ally[] {
-    const old = new Set(this.woa.alliesAtLastTurnEnd);
-    return this.allies.filter((a) =>
-      !old.has(a.id) &&
-      (!a.def.ability1Effect ||
-        (a.available1 && a.availableRiot && (!a.def.ability2Effect || a.available2))));
+    const kept = new Set([...this.woa.alliesAtLastTurnEnd, ...this.woa.usedAllyIds]);
+    // Noble's ongoing effect is a burn slot; it's in use once every slot is.
+    const nobleBurnUsed = this.burnSlotsUsed() >= this.burns;
+    return this.allies.filter((a) => !kept.has(a.id) && !(a.name === "Noble" && nobleBurnUsed));
   }
 
   /** Everything a discard effect may take: discardable hand cards, then
@@ -752,6 +773,7 @@ export class Player {
     }
     if (riotable.length > 0) {
       const choice = this.riotIn(riotable);
+      this._markAllyUsed(choice);
       choice.riot(this);
     }
   }
@@ -1064,12 +1086,15 @@ export class Player {
     if (this.hasAlly("Disciple") && !this.woa.discipleUsed) {
       const others = [0, 1, 2, 3, 4, 5, 6, 7].filter((x) => x !== m);
       const pick = this.metalPickIn("disciple", others, `Disciple: count the flared ${METAL_NAMES[m]} as another metal?`, true);
-      if (pick !== -1) { provides = pick; this.woa.discipleUsed = true; }
+      if (pick !== -1) { provides = pick; this.woa.discipleUsed = true; this._markOngoingUsed("Disciple"); }
     }
     const copies = this.woa.duralumin ? 2 : 1;
     this.metalAvailable[provides] += copies;
     this.metalBurned[provides] += copies;
-    if (m === 0 && this.hasAlly("Koloss")) this.draw(1);
+    if (m === 0 && this.hasAlly("Koloss")) {
+      this._markOngoingUsed("Koloss");
+      this.draw(1);
+    }
     this.urteauOnFlare(false);
   }
 
@@ -1235,7 +1260,9 @@ export class Player {
   useAnyAlly() {
     const allies = this.game.players.flatMap((p) => p.allies).filter((a) => a.def.ability1Effect);
     const i = this.pickCardIn("use_any_ally", allies, "Incite Anarchy: use the top ability of an Ally in play", false);
-    if (i >= 0 && i < allies.length) this.useTopAbility(allies[i]);
+    if (i < 0 || i >= allies.length) return;
+    this._markAllyUsed(allies[i]);
+    this.useTopAbility(allies[i]);
   }
 
   marketAlly() {
@@ -1500,6 +1527,7 @@ export class Player {
     this.woa.boxingsBought += n;
     if (this.woa.boxingsBought >= 2 && !this.woa.bodyguardPaid && this.hasAlly("Bodyguard")) {
       this.woa.bodyguardPaid = true;
+      this._markOngoingUsed("Bodyguard");
       this.curBoxings += 1;
     }
   }
@@ -1548,8 +1576,7 @@ export class Player {
   availableActions(game: Game): GameActionInternal[] {
     const actions: GameActionInternal[] = [];
     let idx = 0;
-    const isBurnSlotAvailable = () =>
-      (this.metalTokens.slice(0, -1).filter((v) => v === 1).length + this.metalTokens[8]) < this.burns;
+    const isBurnSlotAvailable = () => this.burnSlotsUsed() < this.burns;
 
     actions.push({ type: "end_actions", index: idx++ });
 
@@ -1783,10 +1810,12 @@ export class Player {
         break;
       }
       case "ally_ability_1": {
+        this._markAllyUsed(action.card as Ally);
         (action.card as Ally).ability1(this);
         break;
       }
       case "ally_ability_2": {
+        this._markAllyUsed(action.card as Ally);
         (action.card as Ally).ability2(this);
         break;
       }

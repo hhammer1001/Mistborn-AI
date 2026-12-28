@@ -23,7 +23,15 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { GameState, BotLogEntry, CardData } from "../types/game";
 
+/** One card the opponent put to use this turn, with everything that happened
+ *  to it, in order. */
+export interface RecapCard {
+  card: CardData;
+  did: ("played" | "used" | "bought" | "eliminated")[];
+}
+
 export interface TurnRecap {
+  cards?: RecapCard[];
   trained?: number;
   mission?: number;
   healed?: number;
@@ -59,6 +67,32 @@ const REACTIVE_BOT_ACTION_TYPES = new Set([
 const hasRealBotTurnEntry = (entries: BotLogEntry[]): boolean =>
   entries.some((e) => e.actionType !== undefined && !REACTIVE_BOT_ACTION_TYPES.has(e.actionType));
 
+/** What a card-bearing action did with its card, for the recap. Burning a card
+ *  for metal or discarding it to refresh isn't playing it. */
+const RECAP_VERB: Record<string, RecapCard["did"][number]> = {
+  use_metal: "played", play_item: "played", ally_ability_1: "used", ally_ability_2: "used",
+  buy_eliminate: "bought", buy_elim_boxings: "bought",
+};
+
+/** Cards played and eliminated in a turn, one per card, in order. Allies that
+ *  arrived come first: they enter play as the turn starts, without a log entry. */
+function recapCards(prevAllies: CardData[], nextAllies: CardData[], entries: BotLogEntry[]): RecapCard[] {
+  const byId = new Map<number, RecapCard>();
+  const add = (card: CardData, verb: RecapCard["did"][number]) => {
+    const seen = byId.get(card.id);
+    if (!seen) byId.set(card.id, { card, did: [verb] });
+    else if (!seen.did.includes(verb)) seen.did.push(verb);
+  };
+  const had = new Set(prevAllies.map((a) => a.id));
+  for (const a of nextAllies) if (!had.has(a.id)) add(a, "played");
+  for (const e of entries) {
+    const verb = e.actionType ? RECAP_VERB[e.actionType] : undefined;
+    if (verb && e.card) add(e.card, verb);
+    for (const c of e.eliminatedCards ?? []) add(c, "eliminated");
+  }
+  return [...byId.values()];
+}
+
 /** Exported so callers (e.g., useGame bot-first) can compute recaps from a
  *  synthetic baseline outside the hook's internal observation cycle. */
 export function computeRecap(
@@ -75,6 +109,9 @@ export function computeRecap(
   if (!prevYou || !prevOpp || !nextYou || !nextOpp) return null;
 
   const r: TurnRecap = {};
+
+  const cards = recapCards(prevOpp.allies ?? [], nextOpp.allies ?? [], newBotEntries);
+  if (cards.length) r.cards = cards;
 
   const trained = nextOpp.training - prevOpp.training;
   // Measure healing against the opponent's true turn-start HP when available.

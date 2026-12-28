@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { LogEntry } from "../hooks/useGame";
 import { Card } from "./Card";
+import { RecapBody } from "./RecapBody";
 import { METAL_ICONS } from "../data/metalIcons";
 
 const METAL_NAMES = ["pewter", "tin", "bronze", "copper", "zinc", "brass", "iron", "steel", "atium"];
@@ -135,24 +136,10 @@ export function LogDetailPopup({ entry, source, onClose }: Props) {
       body = <div className="log-popup-stack">{body}<ResolvedCards cards={entry.resolvedCards} /></div>;
     }
   } else if (entry.recap) {
-    const r = entry.recap;
-    const lines: { label: string; cls: string }[] = [];
-    if (r.mission) lines.push({ label: `${r.mission} mission`, cls: "mission" });
-    if (r.damageToPlayer) lines.push({ label: `${r.damageToPlayer.amount} damage to ${r.damageToPlayer.name}`, cls: "damage" });
-    for (const a of r.damageToAllies ?? []) {
-      lines.push({ label: `${a.amount} damage to ${a.name}`, cls: "damage" });
-    }
-    if (r.trained) lines.push({ label: `${r.trained} trained`, cls: "train" });
-    if (r.healed) lines.push({ label: `${r.healed} heal`, cls: "heal" });
-    const boughtParts: string[] = [...(r.boughtCards ?? [])];
-    if (r.boxingsGained) boughtParts.push(`${r.boxingsGained} Boxing${r.boxingsGained > 1 ? "s" : ""}`);
-    if (boughtParts.length) lines.push({ label: `Bought ${boughtParts.join(", ")}`, cls: "bought" });
     body = (
       <div className="log-popup-recap">
         <div className="log-popup-recap-title">Turn recap</div>
-        <div className="log-popup-recap-lines">
-          {lines.map((l, i) => <div key={i} className={`log-popup-recap-line ${l.cls}`}>{l.label}</div>)}
-        </div>
+        <RecapBody recap={entry.recap} />
       </div>
     );
   } else if (entry.cards && entry.cards.length > 0) {

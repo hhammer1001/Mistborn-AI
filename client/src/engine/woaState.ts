@@ -44,6 +44,10 @@ export interface WoaTurnState {
    *  play now that isn't listed came into play this turn (discardable while
    *  unused). Set by Player.endTurnCleanup, not reset with the rest. */
   alliesAtLastTurnEnd: number[];
+  /** Allies in play whose ability was used this turn (by themselves, a Riot
+   *  or Incite Anarchy) or whose ongoing effect triggered. They can't be
+   *  discarded. */
+  usedAllyIds: number[];
 }
 
 export function freshWoaTurn(): WoaTurnState {
@@ -61,6 +65,7 @@ export function freshWoaTurn(): WoaTurnState {
     duelCardIds: [],
     itemDest: "discard",
     alliesAtLastTurnEnd: [],
+    usedAllyIds: [],
     fadrexUsed: false,
     urteauTurn: -1,
     wellUsed: false,
@@ -68,5 +73,8 @@ export function freshWoaTurn(): WoaTurnState {
 }
 
 export function cloneWoaTurn(s: WoaTurnState): WoaTurnState {
-  return { ...s, duelCardIds: [...s.duelCardIds], alliesAtLastTurnEnd: [...s.alliesAtLastTurnEnd] };
+  return {
+    ...s, duelCardIds: [...s.duelCardIds],
+    alliesAtLastTurnEnd: [...s.alliesAtLastTurnEnd], usedAllyIds: [...s.usedAllyIds],
+  };
 }

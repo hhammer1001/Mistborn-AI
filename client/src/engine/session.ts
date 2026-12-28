@@ -221,7 +221,7 @@ function diffToText(before: PSnap, after: PSnap): string[] {
 }
 
 import type { CardData } from "../types/game";
-interface LogEntry { turn: number; text: string; card?: CardData; cards?: CardData[]; resolvedCards?: CardData[]; actionType?: string; metalIndex?: number; afterBotIdx?: number; marketAtTime?: Array<{ name: string; cost: number }>; moneyAtTime?: { money: number; boxings: number }; handAtStart?: string[]; metalTokens?: number[]; metalAvailable?: number[]; deckRemaining?: number; discardCount?: number; drawnCards?: string[] }
+interface LogEntry { turn: number; text: string; card?: CardData; cards?: CardData[]; resolvedCards?: CardData[]; eliminatedCards?: CardData[]; actionType?: string; metalIndex?: number; afterBotIdx?: number; marketAtTime?: Array<{ name: string; cost: number }>; moneyAtTime?: { money: number; boxings: number }; handAtStart?: string[]; metalTokens?: number[]; metalAvailable?: number[]; deckRemaining?: number; discardCount?: number; drawnCards?: string[] }
 
 /** Cards a player discarded during the action just performed, as log data. */
 function discardedOf(p: Player): CardData[] | undefined {
@@ -524,6 +524,16 @@ export class GameSession {
     for (const c of p.deck.discard) ids.add(c.id);
     for (const c of p.allies)       ids.add(c.id);
     return ids;
+  }
+
+  /** Cards an action put in the trash that were the player's own (or that
+   *  they bought to eliminate) — not market cards pushed or cleared away. */
+  private _eliminatedBy(action: GameActionInternal, trashBefore: Set<number>, ownBefore: Set<number>): CardData[] | undefined {
+    const boughtId = action.type === "buy_eliminate" || action.type === "buy_elim_boxings" ? action.card.id : null;
+    const cards = this.game.market.discard
+      .filter((c) => !trashBefore.has(c.id) && (ownBefore.has(c.id) || c.id === boughtId))
+      .map((c) => c.toJSON() as CardData);
+    return cards.length > 0 ? cards : undefined;
   }
 
   // ── Snapshot / restore ──
@@ -1283,6 +1293,7 @@ export class GameSession {
     effects.push(...forcedOutcomesOf(p));
     if (source) {
       const log = this._logs[playerIndex];
+      const logLength = log.length;
       if (action.type === "buy" || action.type === "buy_with_boxings") {
         log.push({
           turn: this.game.turncount, text: source, card, actionType: action.type, metalIndex,
@@ -1326,6 +1337,9 @@ export class GameSession {
         log.push({ turn: this.game.turncount, text: `${source}: ${effects.join(", ")}`, actionType: action.type, metalIndex,
           ...(discarded ? { cards: discarded } : {}) });
       }
+      const eliminatedCards = trashBefore && this._playerCardsBefore
+        ? this._eliminatedBy(action, trashBefore, this._playerCardsBefore[playerIndex]) : undefined;
+      if (eliminatedCards && log.length > logLength) log[log.length - 1].eliminatedCards = eliminatedCards;
     }
 
     if (action.type === "advance_mission") {
@@ -2222,7 +2236,11 @@ export class GameSession {
       const autoBoxings = action.type === "end_actions" ? Math.floor(bot.curMoney / 2) : 0;
       bot.discardedThisAction = [];
       bot.forcedOutcomesThisAction = [];
+      const trashBefore = new Set(g.market.discard.map((c) => c.id));
+      const ownBefore = this._playerCardIdSet(bi_captured);
       const result = originalPerform(action, g);
+      const eliminatedCards = this._eliminatedBy(action, trashBefore, ownBefore);
+      if (eliminatedCards) logEntry.eliminatedCards = eliminatedCards;
       const botDiscards = discardedOf(bot);
       const botForced = forcedOutcomesOf(bot);
       const resolvedCards = resolvedCardsOf(g.seekEvents.slice(seekStart), bi_captured);

@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { TurnRecap as TurnRecapData } from "../hooks/useGame";
+import { RecapBody } from "./RecapBody";
 
 interface Props {
   recap: TurnRecapData | null;
@@ -9,63 +10,49 @@ interface Props {
   waiting: boolean;
 }
 
-const RECAP_DURATION = 2000;
+/** How long the recap stays up; longer when there are cards to look at. */
+const DURATION = 2000;
+const DURATION_WITH_CARDS = 4500;
+/** Once the pointer has been on it and left, it closes sooner. */
+const DURATION_AFTER_LOOK = 1500;
+const FADE_OUT = 220;
 
-interface Line {
-  label: string;
-  cls: string;
-}
-
-function buildLines(r: TurnRecapData): Line[] {
-  const lines: Line[] = [];
-  if (r.mission) lines.push({ label: `${r.mission} mission`, cls: "mission" });
-  if (r.damageToPlayer) {
-    lines.push({ label: `${r.damageToPlayer.amount} damage to ${r.damageToPlayer.name}`, cls: "damage" });
-  }
-  for (const a of r.damageToAllies ?? []) {
-    lines.push({ label: `${a.amount} damage to ${a.name}`, cls: "damage" });
-  }
-  if (r.trained) lines.push({ label: `${r.trained} trained`, cls: "train" });
-  if (r.healed)  lines.push({ label: `${r.healed} heal`, cls: "heal" });
-  const boughtParts: string[] = [...(r.boughtCards ?? [])];
-  if (r.boxingsGained) {
-    boughtParts.push(`${r.boxingsGained} Boxing${r.boxingsGained > 1 ? "s" : ""}`);
-  }
-  if (boughtParts.length) {
-    lines.push({ label: `Bought ${boughtParts.join(", ")}`, cls: "bought" });
-  }
-  return lines;
-}
-
+/** Recap of the opponent's turn. Closes by itself, but not while pointed at. */
 export function TurnRecap({ recap, onDone, waiting }: Props) {
-  const timerRef = useRef<number | null>(null);
+  const [held, setHeld] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const looked = useRef(false);
+  const visible = !!recap && !waiting;
 
   useEffect(() => {
-    if (!recap || waiting) return;
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      onDone();
-      timerRef.current = null;
-    }, RECAP_DURATION);
+    if (!visible || held) return;
+    const stay = looked.current ? DURATION_AFTER_LOOK : recap.cards ? DURATION_WITH_CARDS : DURATION;
+    const fade = window.setTimeout(() => setLeaving(true), stay - FADE_OUT);
+    const done = window.setTimeout(onDone, stay);
     return () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
+      window.clearTimeout(fade);
+      window.clearTimeout(done);
+      setLeaving(false);
     };
-  }, [recap, waiting, onDone]);
+  }, [visible, recap, held, onDone]);
 
-  if (!recap || waiting) return null;
+  // The panel can go away under the pointer, which then never "leaves" it.
+  useEffect(() => {
+    if (visible) return;
+    setHeld(false);
+    looked.current = false;
+  }, [visible]);
 
-  const lines = buildLines(recap);
-  if (lines.length === 0) return null;
+  if (!visible) return null;
 
   return createPortal(
     <div className="turn-recap-overlay">
-      <div className="turn-recap-panel">
+      <div className={`turn-recap-panel${leaving ? " leaving" : ""}`}
+        onPointerEnter={() => setHeld(true)}
+        onPointerLeave={(e) => { looked.current = e.pointerType === "mouse"; setHeld(false); }}>
+        <button type="button" className="turn-recap-close" aria-label="Close recap" onClick={onDone}>×</button>
         <div className="turn-recap-title">Opponent's turn</div>
-        <div className="turn-recap-lines">
-          {lines.map((l, i) => (
-            <div key={i} className={`turn-recap-line ${l.cls}`}>{l.label}</div>
-          ))}
-        </div>
+        <RecapBody recap={recap} />
       </div>
     </div>,
     document.body,
