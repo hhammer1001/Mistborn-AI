@@ -1,0 +1,21 @@
+client/src/components/PWAUpdatePrompt.tsx
+  s_f348860763024f::t_96ae0c2982bed4 1,4-5,9-13,15,20-22,28-43,61,70-76,85
+  s_f348860763024f::t_6050217e1517ee 56
+  s_f348860763024f::t_2b36a767380c82 44-55,57-60,62-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25006d9bb42a334684f7474fba7bab93b75fd47f",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
