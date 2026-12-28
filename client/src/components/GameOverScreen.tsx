@@ -15,6 +15,8 @@ interface Props {
   youWon: boolean;
   backLabel: string;
   onBack: () => void;
+  /** Deal the same game again, same seat. Offered after a loss. */
+  onRetry?: () => void;
   /** Start a fresh game from the other player's seat. */
   onReplayOpposite?: () => void;
   /** Everything needed to rebuild the match; enables the game review. */
@@ -31,12 +33,13 @@ const VICTORY_LABEL: Record<string, string> = {
   F: "by Forfeit",
 };
 
-export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, onBack, onReplayOpposite, reviewSource, extraActions }: Props) {
+export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, onBack, onRetry, onReplayOpposite, reviewSource, extraActions }: Props) {
   const [showDetails, setShowDetails] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const outcome = youWon ? "Victorious" : "Defeated";
   const tone = youWon ? "win" : "loss";
   const victoryPhrase = VICTORY_LABEL[gameState.victoryType ?? ""] ?? gameState.victoryType ?? "—";
+  const canRetry = !youWon && !!onRetry;
   const missionTotal = (turnOrder: number) =>
     (gameState.missions ?? []).reduce((sum, m) => sum + (m.playerRanks?.[turnOrder] ?? 0), 0);
 
@@ -96,7 +99,10 @@ export function GameOverScreen({ gameState, you, opp, log, youWon, backLabel, on
           </button>
         )}
         {extraActions}
-        <button className="gg-btn gg-btn-primary" onClick={onBack}>{backLabel}</button>
+        <button className={`gg-btn ${canRetry ? "gg-btn-ghost" : "gg-btn-primary"}`} onClick={onBack}>{backLabel}</button>
+        {canRetry && (
+          <button className="gg-btn gg-btn-primary" title="Same heroes, same deal" onClick={onRetry}>Retry</button>
+        )}
       </footer>
 
       {showReview && reviewSource && (

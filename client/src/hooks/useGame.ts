@@ -40,12 +40,14 @@ export interface LogEntry {
   recap?: TurnRecap;
 }
 
-export interface OppositeSideReplay {
+/** What it takes to deal the same game again. */
+export interface GameReplay {
   seed: number;
   botType: string;
   humanCharacter: string;
   botCharacter: string;
   botFirst: boolean;
+  testDeck: boolean;
   woa: boolean;
 }
 
@@ -816,18 +818,21 @@ export function useGame() {
     await writeMatchIfNeeded();
   }, [writeMatchIfNeeded]);
 
-  /** Recreate this seeded matchup with the human in the bot's former seat. */
-  const getOppositeSideReplay = useCallback((): OppositeSideReplay | null => {
+  /** This seeded matchup again, with the human in their own seat or the bot's. */
+  const getReplay = useCallback((side: "same" | "opposite"): GameReplay | null => {
     const session = sessionRef.current;
     const meta = matchMetaRef.current;
     if (!session || !meta) return null;
+    // The human is always seat 0. Swapping sides keeps who goes first.
+    const human = side === "same" ? 0 : 1;
+    const bot = side === "same" ? 1 : 0;
     return {
       seed: session.game.seed,
       botType: meta.botStrategy,
-      humanCharacter: session.players[1].character,
-      botCharacter: session.players[0].character,
-      // The original human was seat 0. Preserve who goes first after seats swap.
-      botFirst: session.firstPlayer === 0,
+      humanCharacter: session.players[human].character,
+      botCharacter: session.players[bot].character,
+      botFirst: session.firstPlayer === bot,
+      testDeck: side === "same" && meta.testDeck,
       woa: session.game.woa,
     };
   }, []);
@@ -883,6 +888,6 @@ export function useGame() {
     undo,
     canUndo: gameState?.canUndo ?? false,
     forfeit,
-    getOppositeSideReplay,
+    getReplay,
   };
 }

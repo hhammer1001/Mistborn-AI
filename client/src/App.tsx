@@ -426,8 +426,8 @@ function App() {
     return (
       <BotGameBoard
         game={botGame}
-        onPlayOpposite={() => {
-          const replay = botGame.getOppositeSideReplay();
+        onReplay={(side) => {
+          const replay = botGame.getReplay(side);
           if (!replay) return;
           const displayName = auth.profile?.name ?? auth.user?.email?.split("@")[0] ?? "Guest";
           startBot({
@@ -435,7 +435,7 @@ function App() {
             oppChar: replay.botCharacter,
             botType: replay.botType as BotSetupConfig["botType"],
             firstPlayer: replay.botFirst ? "bot" : "you",
-            testDeck: false,
+            testDeck: replay.testDeck,
             woa: replay.woa,
           }, displayName, replay.seed);
         }}
@@ -508,11 +508,11 @@ function App() {
 function BotGameBoard({
   game,
   onMainMenu,
-  onPlayOpposite,
+  onReplay,
 }: {
   game: ReturnType<typeof useGame>;
   onMainMenu: () => void;
-  onPlayOpposite: () => void;
+  onReplay: (side: "same" | "opposite") => void;
 }) {
   const { gameState, loading, log, flashQueue, consumeFlash, recap, consumeRecap, banner, consumeBanner, playAction, advanceAllMission, playTwoActions, assignDamage, resolveSense, resolveCloud, resolveAllyDefense, respondToPrompt, undo, canUndo, forfeit } = game;
 
@@ -547,7 +547,8 @@ function BotGameBoard({
         backLabel="New Game"
         reviewSource={game.reviewSource}
         onBack={onMainMenu}
-        onReplayOpposite={onPlayOpposite}
+        onRetry={() => onReplay("same")}
+        onReplayOpposite={() => onReplay("opposite")}
       />
     );
   }
