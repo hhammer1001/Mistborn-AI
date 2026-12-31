@@ -1,0 +1,37 @@
+client/src/hooks/useGameReview.ts
+  s_f348860763024f::t_162b2af99d7176 6-7
+client/src/engine/burnLedger.ts
+  s_f348860763024f::t_d77e0a9a07fe7f 7,24-25,28-34,46-47,49-50,92-106,117-118,120,125-127
+  s_f348860763024f::t_12ef97f776b388 62-63,67
+  s_f348860763024f::t_162b2af99d7176 1-6,8-23,26-27,35-45,48,51-61,64-66,68-91,107-116,119,121-124,128-146
+client/src/engine/gameReview.ts
+  s_f348860763024f::t_d77e0a9a07fe7f 11,26-27,52,124,129,133-134,203,206
+  s_f348860763024f::t_162b2af99d7176 19,23-25,28-29,34,121-123,125-128,130-132,135-137,141,148-150,167,187,190,194-195,197,202,205,207
+client/src/engine/advantageTest.ts
+  s_f348860763024f::t_12ef97f776b388 18,192-204,217-218,221-222,225,230,235,239,244
+  s_f348860763024f::t_c20e6c988d0127 20-22,173-189,205-214,216,219-220,223-224,226-229,231-232,237-238,240-243,245-248,285-286,289
+  s_f348860763024f::t_6882edcad2c4b6 190,233-234,236,249-250
+  s_f348860763024f::t_2f8ba311c19fdd 191
+  s_f348860763024f::t_d77e0a9a07fe7f 215,251-284,288
+client/src/engine/player.ts
+  s_f348860763024f::t_12ef97f776b388 211,1211-1213
+  s_f348860763024f::t_a2dd0e079cc848 1214-1215
+client/src/components/GameReview.tsx
+  s_f348860763024f::t_162b2af99d7176 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e8140cb47a45b4b09c22b83fb083d2a9dedd8a6",
+  "prompts": {},
+  "sessions": {
+    "s_f348860763024f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b175f72-31b2-4718-bfc3-2f1abec0befe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
