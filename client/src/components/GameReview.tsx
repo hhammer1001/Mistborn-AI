@@ -100,7 +100,7 @@ function TurnTable({ turns, picked, onPick }: { turns: ReviewedTurn[]; picked: n
 }
 
 function TurnRow({ t, open, onPick }: { t: ReviewedTurn; open: boolean; onPick: () => void }) {
-  const yours = compareMoves(t.yours, t.anvil);
+  const yours = compareMoves(t.yours, t.sameMoves ? t.yours : t.anvil);
   const anvil = compareMoves(t.anvil, t.yours);
   return (
     <>

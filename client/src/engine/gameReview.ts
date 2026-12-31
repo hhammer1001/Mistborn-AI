@@ -8,6 +8,7 @@
  * turn (the graph) and what each turn cost or gained (the list).
  */
 
+import { BurnLedger, type MoveUse } from "./burnLedger";
 import type { Game } from "./game";
 import type { GameActionInternal } from "./types";
 import { METAL_NAMES } from "./types";
@@ -15,14 +16,22 @@ import { replaySavedMatch, type MatchPlayerRow, type MatchRow } from "./matchRep
 import {
   anvilFinishesTurn, cloneForPlayout, playToEnd, resolveTurnEnd,
 } from "./fairPlayout";
+import type { Player } from "./player";
 import { redealHidden } from "./hiddenCards";
 import { splitSeed } from "./rng";
+
+/** One move of a turn, as the review lists it. */
+export interface Move {
+  text: string;
+  /** Whether anything came of it, for burns, flares and refreshes. */
+  use: MoveUse;
+}
 
 /** One of the player's turns, ready to be scored. */
 export interface TurnPosition {
   turn: number;
   /** Moves the player made, in order. */
-  yours: string[];
+  yours: Move[];
   start: Game;
   /** Just before the turn ended (or the final state if it ended the game). */
   end: Game;
@@ -40,6 +49,7 @@ export interface TurnTally {
   diffSq: number;
 }
 
+/** `anvil` leaves out metals it burned and never used, and refreshes that only undo that. */
 export interface TurnInfo { turn: number; yours: string[]; anvil: string[]; sameMoves: boolean }
 
 export interface CollectedMatch { ok: boolean; reason?: string; turns: TurnPosition[] }
@@ -108,18 +118,36 @@ export function compareMoves(moves: string[], other: string[]): ComparedMove[] {
     .map((m) => ({ ...m, unique: !theirs.has(m.name) }));
 }
 
+/** Collects a turn's moves as they are performed. */
+class MoveLog {
+  private readonly ledger = new BurnLedger();
+  private readonly texts: string[] = [];
+
+  perform(p: Player, action: GameActionInternal, run: () => void): void {
+    const text = describeMove(action);
+    this.ledger.run(p, action, run); // throws when it needs a prompt; re-run later
+    this.texts.push(text);
+  }
+
+  moves(): Move[] {
+    const uses = this.ledger.uses();
+    return this.texts.map((text, i) => ({ text, use: uses[i] }));
+  }
+}
+
 export function collectTurns(m: MatchRow, mps: MatchPlayerRow[], seat: 0 | 1): CollectedMatch {
   const turns: TurnPosition[] = [];
   let cur: TurnPosition | null = null;
+  let log = new MoveLog();
 
   const { ok, reason, session } = replaySavedMatch(m, mps, {
     onStart: (s) => {
       const me = s.players[seat];
       const perform = me.performAction.bind(me);
       me.performAction = (action, game) => {
-        const text = describeMove(action);
-        perform(action, game); // throws when it needs a prompt; re-run later
-        if (cur && game === s.game && cur.turn === game.turncount) cur.yours.push(text);
+        if (!cur || game !== s.game || cur.turn !== game.turncount) { perform(action, game); return; }
+        log.perform(me, action, () => perform(action, game));
+        cur.yours = log.moves();
       };
       const endActions = me.endActions.bind(me);
       me.endActions = () => {
@@ -136,6 +164,7 @@ export function collectTurns(m: MatchRow, mps: MatchPlayerRow[], seat: 0 | 1): C
       }
       if (ev.type === "forfeit" || s.phase !== "actions" || s.activePlayer !== seat || cur?.turn === g.turncount) return;
       const start = cloneForPlayout(g);
+      log = new MoveLog();
       cur = {
         turn: g.turncount, yours: [], start, end: start, damage: [],
         marketAtStart: new Set(g.market.hand.map((c) => c.id)),
@@ -155,25 +184,27 @@ export function collectTurns(m: MatchRow, mps: MatchPlayerRow[], seat: 0 | 1): C
 }
 
 /** What Anvil would do from the same start, seeing only what you saw. */
-export function anvilTurn(pos: TurnPosition, seat: 0 | 1): string[] {
+export function anvilTurn(pos: TurnPosition, seat: 0 | 1): Move[] {
   const g = cloneForPlayout(pos.start);
   const p = g.players[seat];
-  const moves: string[] = [];
+  const log = new MoveLog();
   while (!g.winner) {
     const action = p.chooseAction(p.availableActions(g), g);
-    if (action.type !== "end_actions") moves.push(describeMove(action));
-    p.performAction(action, g);
-    g.drainPendingKills();
     if (action.type === "end_actions") break;
+    log.perform(p, action, () => p.performAction(action, g));
+    g.drainPendingKills();
   }
-  return moves;
+  return log.moves();
 }
 
 export function turnInfo(pos: TurnPosition, seat: 0 | 1): TurnInfo {
   const anvil = anvilTurn(pos, seat);
+  const texts = (moves: Move[]) => moves.map((m) => m.text);
+  const matters = (moves: Move[]) => texts(moves.filter((m) => m.use !== "idle")).sort().join();
   return {
-    turn: pos.turn, yours: condenseMoves(pos.yours), anvil: condenseMoves(anvil),
-    sameMoves: [...pos.yours].sort().join() === [...anvil].sort().join(),
+    turn: pos.turn, yours: condenseMoves(texts(pos.yours)),
+    anvil: condenseMoves(texts(anvil.filter((m) => m.use === "used"))),
+    sameMoves: matters(pos.yours) === matters(anvil),
   };
 }
 

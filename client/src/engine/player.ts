@@ -208,7 +208,7 @@ export class Player {
       marketAlly: () => this.marketAlly(),
       elimTopCost: (n) => this.elimTopCost(n),
       searchElim: () => this.searchElim(),
-      perBurning: (n) => this.damage(n * this.burningCount()),
+      perBurning: (n) => this.damagePerBurning(n),
       flareAll: () => this.flareAll(),
       healToDmg: () => this.damage(this.woa.healed),
       elimToMi: (n) => this.mission(n * this.woa.eliminated),
@@ -1206,6 +1206,11 @@ export class Player {
     for (let m = 0; m < 8; m++) if (this.metalTokens[m] === 1 || this.metalTokens[m] === 4) n += 1;
     for (const c of this.deck.hand) if (c instanceof Action && c.burned) n += 1;
     return n;
+  }
+
+  /** Scheme. Its own method so the game review can tell when it's paid for. */
+  damagePerBurning(n: number) {
+    this.damage(n * this.burningCount());
   }
 
   coinshot(max: number) {

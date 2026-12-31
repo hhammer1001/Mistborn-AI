@@ -3,8 +3,8 @@ import { addTally, EMPTY_TALLY, tallyGap, type TurnInfo, type TurnTally } from "
 import type { MatchPlayerRow, MatchRow } from "../engine/matchReplay";
 import type { ReviewReply, ReviewRequest } from "../workers/review.worker";
 
-/** Bump when scoring changes, so stored reviews are redone. */
-const REVIEW_VERSION = 1;
+/** Bump when scoring or the move lists change, so stored reviews are redone. */
+const REVIEW_VERSION = 2;
 const CACHE_KEY = "mistborn.reviews";
 const CACHE_LIMIT = 40;
 

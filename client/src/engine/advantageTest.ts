@@ -15,8 +15,11 @@
 import { GameSession } from "./session";
 import { snapshotGame } from "./gameSnapshot";
 import { advantage, advantageInput } from "./advantageModel";
-import { cloneForPlayout } from "./fairPlayout";
+import { anvilFinishesTurn, cloneForPlayout } from "./fairPlayout";
 import { redealHidden } from "./hiddenCards";
+import { BurnLedger } from "./burnLedger";
+import type { Game } from "./game";
+import type { GameActionInternal } from "./types";
 import { collectTurns, scoreTurn, tallyGap, addTally, EMPTY_TALLY } from "./gameReview";
 import { replaySavedMatch, type MatchPlayerRow, type MatchRow } from "./matchReplay";
 import { AnvilSecondBot, SpendOverSaveConfig } from "./anvilBot";
@@ -167,7 +170,123 @@ function testReviewNull(): void {
   console.log(`OK review null test: ${(gap * 100).toFixed(1)} ± ${(se * 100).toFixed(1)} points over ${total.samples} deals`);
 }
 
+/** Burns the review hides must be exactly the ones the turn didn't need:
+ *  replay Anvil's turns without them, and without each one it kept. */
+function testUnusedBurns(): void {
+  const isBurn = (a: GameActionInternal) => ["burn_metal", "burn_card", "flare_metal", "use_atium"].includes(a.type);
+  const result = (g: Game, seat: number) => {
+    const p = g.players[seat];
+    const ids = (cards: { id: number }[]) => cards.map((c) => c.id).sort((a, b) => a - b);
+    return JSON.stringify([
+      p.curMoney, p.curDamage, p.curMission, p.curBoxings, p.training, ids(p.deck.cards), ids(p.allies),
+      ids([...p.deck.hand, ...p.deck.discard]), ids(g.market.hand),
+      g.players.map((o) => [o.curHealth, ids(o.allies)]), g.missions.map((m) => m.playerRanks),
+    ]);
+  };
+  const same = (a: GameActionInternal, b: GameActionInternal) => a.type === b.type
+    && ("card" in a ? a.card.id : -1) === ("card" in b ? b.card.id : -1)
+    && ("mission" in a ? a.mission.name : "") === ("mission" in b ? b.mission.name : "");
+
+  let hidden = 0, kept = 0, compared = 0, skipped = 0;
+  for (let seed = 51; seed < 55; seed++) {
+    resetCardIds();
+    const session = new GameSession({
+      seed, woa: seed % 3 !== 0, firstPlayer: 0,
+      players: [{ kind: "human", name: "A", character: "Vin" }, { kind: "human", name: "B", character: "Kelsier" }],
+    });
+    const live = cloneForPlayout(session.game);
+    for (let turn = 0; turn < 24 && !live.winner; turn++) {
+      const seat = (turn % 2) as 0 | 1;
+      const start = cloneForPlayout(live);
+      anvilFinishesTurn(live, seat);
+      live.turncount++;
+      const g = cloneForPlayout(start);
+      const p = g.players[seat];
+      const ledger = new BurnLedger();
+      const acts: GameActionInternal[] = [];
+      for (;;) {
+        const a = p.chooseAction(p.availableActions(g), g);
+        if (a.type === "end_actions" || g.winner) break;
+        ledger.run(p, a, () => p.performAction(a, g));
+        g.drainPendingKills();
+        acts.push(a);
+      }
+      if (g.winner) continue;
+      const unused = ledger.uses().map((u) => u !== "used");
+      const replay = (skip: (i: number) => boolean) => {
+        const c = cloneForPlayout(start);
+        const q = c.players[seat];
+        for (let i = 0; i < acts.length; i++) {
+          if (skip(i)) continue;
+          // A flare needs full burn slots, which a hidden burn may have filled,
+          // so burns are performed without checking they're offered.
+          const a = acts[i];
+          const move = !isBurn(a) ? q.availableActions(c).find((x) => same(x, a))
+            : a.type === "burn_card" ? { ...a, card: q.deck.hand.find((x) => x.id === a.card.id) as typeof a.card } : a;
+          if (!move) return `can't ${a.type}`;
+          q.performAction(move, c);
+          c.drainPendingKills();
+        }
+        return result(c, seat);
+      };
+      const full = replay(() => false);
+      // Anvil can choose differently inside a card when it hasn't just planned
+      // the turn; those turns can't be compared.
+      if (full !== result(g, seat)) { skipped++; continue; }
+      compared++;
+      if (unused.some(Boolean)) {
+        hidden += unused.filter(Boolean).length;
+        assert(replay((i) => unused[i]) === full, `seed ${seed} turn ${turn + 1}: hidden burns made no difference`);
+      }
+      acts.forEach((a, i) => {
+        if (!isBurn(a) || unused[i]) return;
+        kept++;
+        assert(replay((j) => j === i || unused[j]) !== full, `seed ${seed} turn ${turn + 1}: listed burn ${i} was needed`);
+      });
+    }
+  }
+  assert(hidden > 0 && kept > 0, "both kinds of burn came up");
+  assert(skipped < compared / 20, `nearly every turn could be compared (${skipped} of ${compared + skipped} not)`);
+  console.log(`OK review hides only unused burns (${hidden} hidden, ${kept} listed, ${compared} turns, ${skipped} skipped)`);
+}
+
+/** Flare for nothing, then discard a card to refresh it. */
+function testFlareAndRefresh(): void {
+  const play = (then: "nothing" | "pull" | "use the metal") => {
+    resetCardIds();
+    const session = new GameSession({
+      seed: 7, woa: false, firstPlayer: 0,
+      players: [{ kind: "human", name: "A", character: "Vin" }, { kind: "human", name: "B", character: "Kelsier" }],
+    });
+    const g = session.game;
+    const p = g.players[0];
+    const all = [...p.deck.hand, ...p.deck.cards, ...p.deck.discard];
+    const card = all.find((c) => c.metal >= 0 && c.metal < 8)!;
+    p.deck.hand = [card];
+    p.deck.cards = all.filter((c) => c !== card);
+    p.deck.discard = [];
+    p.training = 5;
+    const metal = then === "use the metal" ? parseInt(p.ability1metal) : card.metal;
+    const ledger = new BurnLedger();
+    const act = (a: object, perform?: () => void) => {
+      const action = { index: 0, ...a } as GameActionInternal;
+      ledger.run(p, action, perform ?? (() => p.performAction(action, g)));
+    };
+    act({ type: "flare_metal", metalIndex: metal });
+    act({ type: "refresh_metal", card, metalIndex: metal });
+    if (then === "use the metal") act({ type: "char_ability_1" });
+    if (then === "pull") act({ type: "use_boxing" }, () => { p.deck.cards.unshift(p.deck.discard.pop()!); });
+    return ledger.uses().slice(0, 2).join();
+  };
+  assert(play("nothing") === "idle,idle", "a pointless flare and its refresh are both hidden");
+  assert(play("pull") === "used,used", "both stay when the discarded card is pulled");
+  assert(play("use the metal") === "used,used", "both stay when the flare was used");
+  console.log("OK review hides a pointless flare with its refresh, unless the card is pulled");
+}
+
 testHiddenInfo();
+testFlareAndRefresh();
+testUnusedBurns();
 testTape();
 testReviewNull();
 console.log("All advantage tests passed");
