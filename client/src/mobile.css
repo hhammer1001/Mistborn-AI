@@ -130,6 +130,10 @@ html.phone-landscape .player-info.you > .player-header        { order: 2; }
 html.phone-landscape .player-info.you > .char-abilities       { order: 3; margin-top: 0; margin-bottom: 0.3rem; }
 html.phone-landscape .player-info.you > .player-stats-grid    { order: 4; }
 html.phone-landscape .player-info.you > .player-action-btns   { order: 5; }
+/* With both abilities and both mission perks showing, the panel is taller
+   than its space: let it scroll to the last row. */
+html.phone-landscape .player-info.you { overflow-y: auto; }
+html.phone-landscape .player-info.you > * { flex-shrink: 0; }
 
 /* Metal actions are surfaced inline on hand/ally cards; the vertical
    strip just eats width on a phone. */
