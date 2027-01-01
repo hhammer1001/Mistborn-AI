@@ -1,0 +1,35 @@
+scripts/woa_cards/align.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-52
+scripts/woa_cards/masks.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-8
+scripts/woa_cards/align_items.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-32
+scripts/woa_cards/restore.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-52
+scripts/woa_cards/decode.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-16
+scripts/woa_cards/README.md
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-25
+scripts/woa_cards/finish.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-65
+scripts/woa_cards/export.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-22
+scripts/woa_cards/meta.py
+  s_1bc4fdb1a3a946::t_b18132ad77082a 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d85fb7c4ab413e68ce3e074587dadf97e3280a2d",
+  "prompts": {},
+  "sessions": {
+    "s_1bc4fdb1a3a946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c57bab08-abfd-4671-be24-c714a4308fb1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Henry Hammer <henry@brmlabs.co>"
+    }
+  }
+}
